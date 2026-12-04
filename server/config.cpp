@@ -136,7 +136,7 @@ void Config::save()
             if (filename_.empty())
                 init();
             filename = filename_;
-            json clients = {{"ConfigVersion", 2}, {"Groups", getGroupsJson()}};
+            json clients = {{"ConfigVersion", 2}, {"Groups", getGroupsJson(true)}};
             content = clients.dump();
         }
 
@@ -251,12 +251,12 @@ std::vector<GroupPtr> Config::getGroups() const
 }
 
 
-json Config::getGroupsJson() const
+json Config::getGroupsJson(bool persist) const
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     json result = json::array();
     for (const auto& group : groups)
-        result.push_back(group->toJson());
+        result.push_back(group->toJson(persist));
     return result;
 }
 
