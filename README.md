@@ -71,6 +71,7 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes have no
 | Initial volume per client | `snapclient --initial-volume 30`, used if the server doesn't know the client yet | [#1288](https://github.com/snapcast/snapcast/issues/1288) |
 | Change the volume in steps | `"volume":{"delta":-5}` in [`Client.SetVolume`](doc/json_rpc_api/control.md#clientsetvolume) | [#626](https://github.com/snapcast/snapcast/issues/626) |
 | Track position and duration for AirPlay | Works automatically | [PR 1557](https://github.com/snapcast/snapcast/pull/1557) by @olekristensen |
+| Music Assistant with your own Snapserver: title, cover and playback control | [Setup](doc/player_setup.md#music-assistant) | |
 | MPD: select a partition | `meta_mpd.py --partition=<name>` | [#1522](https://github.com/snapcast/snapcast/issues/1522), [PR 1525](https://github.com/snapcast/snapcast/pull/1525) by @davidgrillwatson |
 | MPD: covers from your own music collection | Works automatically, the internet is only searched if there is none | [#1529](https://github.com/snapcast/snapcast/issues/1529) |
 
@@ -269,7 +270,7 @@ These projects are made by the community:
 | Project | What it does |
 |---|---|
 | [Home Assistant](https://home-assistant.io/components/media_player.snapcast/) | Control Snapcast from Home Assistant |
-| [Music Assistant](https://www.music-assistant.io) | Manages local music and streaming services, plays on Snapcast clients |
+| [Music Assistant](https://www.music-assistant.io) | Manages local music and streaming services, plays on Snapcast clients. [Setup with your own Snapserver](doc/player_setup.md#music-assistant) |
 | [Domoticz plugin](https://github.com/akamming/domoticz-snapcast) | Control Snapcast from [Domoticz](https://domoticz.com/) |
 | [FHEM module](https://forum.fhem.de/index.php/topic,62389.0.html) | Control Snapcast from [FHEM](https://fhem.de/fhem.html), by @unimatrix27 |
 | [Snap.Net](https://github.com/stijnvdb88/snap.net) | Control and player for Windows, also runs on Android, limited support for iOS |

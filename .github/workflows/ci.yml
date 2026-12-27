@@ -177,6 +177,14 @@ jobs:
         run: ./bin/tcp_stream_test
       - name: MPD plugin test
         run: python3 test/meta_mpd_test.py -v
+      - name: Music Assistant plugin test
+        timeout-minutes: 5
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          sudo apt-get install -yq python3-websocket
+          python3 test/meta_music_assistant_test.py -v
+          python3 test/music_assistant_integration_test.py ./bin/snapserver
       - name: Client clock test
         timeout-minutes: 5
         env:
