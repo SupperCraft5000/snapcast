@@ -1141,4 +1141,15 @@ TEST_CASE("Auth")
         REQUIRE(!auth.hasPermission("Group.SetName"));
         REQUIRE(!auth.hasPermission("Server.GetStatus"));
     }
+
+    {
+        // Empty permissions are ignored
+        auth_settings.init({"admin:stream,"}, {"badaix:secret:admin"});
+        REQUIRE(auth_settings.users.front().role->permissions.size() == 2);
+        AuthInfo auth(auth_settings);
+        auto ec = auth.authenticateBasic(base64_encode("badaix:secret"));
+        REQUIRE(!ec);
+        REQUIRE(auth.hasPermission("stream"));
+        REQUIRE(!auth.hasPermission("play"));
+    }
 }
