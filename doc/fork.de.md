@@ -5,6 +5,8 @@
 Inoffizieller Fork von [snapcast/snapcast](https://github.com/snapcast/snapcast) mit zusätzlichen Fehlerbehebungen, Stand `develop` vom 2. Dezember 2026.
 Die Änderungen am Server wurden noch nicht im laufenden Betrieb getestet.
 
+![Snapcast](img/hero.jpg)
+
 | Problem | Lösung | Issue |
 |---|---|---|
 | Nach einem Stromausfall kann `server.json` leer sein, alle Clients starten mit 100 % Lautstärke | Die Datei wird erst vollständig geschrieben und dann ausgetauscht. Geht das nicht (z. B. einzeln in einen Container eingebundene Datei), wird sie wie bisher überschrieben | [#1569](https://github.com/snapcast/snapcast/issues/1569) |

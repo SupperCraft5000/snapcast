@@ -1,10 +1,6 @@
 <div align="center">
 
-<picture>
- <source media="(prefers-color-scheme: dark)" srcset="doc/Snapcast_800_dark.png">
- <source media="(prefers-color-scheme: light)" srcset="doc/Snapcast_800.png">
- <img alt="Snapcast" src="doc/Snapcast_800.png">
-</picture>
+![Snapcast: one server, the same music in every room](doc/img/hero.jpg)
 
 **The same music in every room, perfectly in sync.**
 
@@ -52,6 +48,10 @@ Based on the `develop` branch of Snapcast (2 December 2026). The server changes 
 | `tcp://[::1]:1704` is not understood | IPv6 addresses in square brackets are supported | [#1472](https://github.com/snapcast/snapcast/issues/1472) |
 | A TCP stream cannot listen on `[::]` | Same fix, e.g. `tcp://[::]:4953?name=test&mode=server` | [#1198](https://github.com/snapcast/snapcast/issues/1198) |
 | The Windows client crashes when connected via IPv6 | The MAC address is also found for IPv6 | [#1581](https://github.com/snapcast/snapcast/issues/1581) |
+
+| Power cut | Slow disk | IPv6 |
+|---|---|---|
+| ![Settings survive a power cut](doc/img/power.jpg) | ![Saving no longer stops the music](doc/img/disk.jpg) | ![Ready for IPv6](doc/img/ipv6.jpg) |
 
 There are no packages of this fork, you have to [build it from source](#build-from-source).
 
