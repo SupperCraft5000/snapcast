@@ -57,6 +57,11 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes have no
 | librespot always logs verbosely | `params=--quiet` works | [#1292](https://github.com/snapcast/snapcast/issues/1292) |
 | Password checks leak timing information | Constant-time comparison | [#1469](https://github.com/snapcast/snapcast/issues/1469), [PR 1573](https://github.com/snapcast/snapcast/pull/1573) by @olorin |
 | The service doesn't start after switching from the Debian package | The package corrects the owner of the data directory | [#1253](https://github.com/snapcast/snapcast/issues/1253) |
+| The client crashes when PulseAudio disconnects, e.g. after standby | PulseAudio is shut down in the right order | [#1489](https://github.com/snapcast/snapcast/issues/1489), [PR 1542](https://github.com/snapcast/snapcast/pull/1542) by @BrianHeeseIs |
+| Playback is out of sync after the server restarts | The client discards old clock samples when reconnecting | [PR 1572](https://github.com/snapcast/snapcast/pull/1572) by @Carl-Maxwell |
+| ALSA playback doesn't recover from gaps in the stream | Short gaps are filled with silence, the device is reopened after errors | [#1555](https://github.com/snapcast/snapcast/issues/1555), [PR 1556](https://github.com/snapcast/snapcast/pull/1556) by @NaturalDevCR |
+| A TCP source is blocked if the sender disappears | The newest connection replaces the previous one, dead ones are detected | [#1480](https://github.com/snapcast/snapcast/issues/1480), [#1553](https://github.com/snapcast/snapcast/issues/1553), [PR 1481](https://github.com/snapcast/snapcast/pull/1481) by @NaturalDevCR |
+| Paused PipeWire sources are still shown as playing | They are set to idle | [PR 1537](https://github.com/snapcast/snapcast/pull/1537) by @CirrusNeptune |
 
 | Power cut | Slow disk | IPv6 |
 |---|---|---|

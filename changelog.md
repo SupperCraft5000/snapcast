@@ -19,6 +19,11 @@
 - Server: Support host names for TCP client streams (Issue #1119, #1052)
 - Client: Fix 24 bit playback with PipeWire (PR #1550)
 - Client: Fix hang when stopping the PipeWire player (Issue #1516)
+- Client: Fix crash when disconnecting from PulseAudio (Issue #1489, PR #1542)
+- Client: Reset the clock samples on reconnect (PR #1572)
+- Client: Recover ALSA playback across stream gaps (Issue #1555, PR #1556)
+- Server: Fix recovery of TCP sources, the newest connection replaces the previous one (Issue #1480, #1553, PR #1481)
+- Server: Set PipeWire streams to idle when paused (PR #1537)
 - Debian: Fix owner of the data directory when switching packages (Issue #1253)
 
 ### General
