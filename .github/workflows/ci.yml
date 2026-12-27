@@ -170,10 +170,13 @@ jobs:
       - name: unit-test
         run: ./bin/snapcast_test
       - name: ALSA player test
+        timeout-minutes: 5
         run: ./bin/alsa_player_test
       - name: TCP stream test
+        timeout-minutes: 5
         run: ./bin/tcp_stream_test
       - name: Client clock test
+        timeout-minutes: 5
         env:
           SNAPCLIENT_BINARY: ${{ github.workspace }}/bin/snapclient
           ASAN_OPTIONS: detect_leaks=0

@@ -96,10 +96,37 @@ void TcpStream::connect()
             });
         };
 
+        auto on_connected = [this, self = shared_from_this(), stream, generation, retry](const boost::system::error_code& ec)
+        {
+            if (!active_ || (generation != generation_))
+                return;
+
+            if (!ec)
+            {
+                configure_socket(*stream);
+                LOG(DEBUG, LOG_TAG) << "Connected\n";
+                on_connect();
+            }
+            else
+            {
+                LOG(DEBUG, LOG_TAG) << "Connect failed: " << ec.message() << "\n";
+                retry();
+            }
+        };
+
+        // Nothing to resolve if the host is an IP address
+        boost::system::error_code address_ec;
+        const auto address = boost::asio::ip::make_address(host_, address_ec);
+        if (!address_ec)
+        {
+            stream->async_connect(tcp::endpoint(address, port_), on_connected);
+            return;
+        }
+
         // Resolve on every attempt, the address of the host might have changed
-        resolver_.async_resolve(
-            host_, cpt::to_string(port_),
-            [this, self = shared_from_this(), stream, generation, retry](const boost::system::error_code& ec, const tcp::resolver::results_type& endpoints)
+        resolver_.async_resolve(host_, cpt::to_string(port_),
+                                [this, self = shared_from_this(), stream, generation, retry, on_connected](const boost::system::error_code& ec,
+                                                                                                           const tcp::resolver::results_type& endpoints)
         {
             if (!active_ || (generation != generation_))
                 return;
@@ -111,24 +138,8 @@ void TcpStream::connect()
                 return;
             }
 
-            boost::asio::async_connect(*stream, endpoints,
-                                       [this, self, stream, generation, retry](const boost::system::error_code& connect_ec, const tcp::endpoint& endpoint)
-            {
-                if (!active_ || (generation != generation_))
-                    return;
-
-                if (!connect_ec)
-                {
-                    configure_socket(*stream);
-                    LOG(DEBUG, LOG_TAG) << "Connected to " << endpoint << "\n";
-                    on_connect();
-                }
-                else
-                {
-                    LOG(DEBUG, LOG_TAG) << "Connect failed: " << connect_ec.message() << "\n";
-                    retry();
-                }
-            });
+            boost::asio::async_connect(*stream, endpoints, [on_connected](const boost::system::error_code& connect_ec, const tcp::endpoint& /*endpoint*/)
+            { on_connected(connect_ec); });
         });
     }
 }
