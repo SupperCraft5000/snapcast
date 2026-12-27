@@ -36,6 +36,7 @@
 - Debian: Fix owner of the data directory when switching packages (Issue #1253)
 - Server: Don't send a second, empty response to HTTP control requests
 - Server: Fix memory leak when the cover image changes
+- Server: Report the current track position to clients that connect in the middle of a track
 
 ### General
 

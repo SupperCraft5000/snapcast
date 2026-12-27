@@ -693,6 +693,34 @@ TEST_CASE("Properties")
 }
 
 
+TEST_CASE("Position of the current track")
+{
+    using namespace std::chrono_literals;
+    Properties properties(json::parse(R"({"playbackStatus": "playing", "position": 10.0, "metadata": {"duration": 60.0}})"));
+    properties.advancePosition(5500ms);
+    REQUIRE(properties.position.value() == Catch::Approx(15.5));
+    properties.rate = 2.f;
+    properties.advancePosition(10s);
+    REQUIRE(properties.position.value() == Catch::Approx(35.5));
+    // limited to the duration
+    properties.advancePosition(1h);
+    REQUIRE(properties.position.value() == Catch::Approx(60.));
+
+    properties.position = 10.f;
+    properties.playback_status = PlaybackStatus::kPaused;
+    properties.advancePosition(5s);
+    REQUIRE(properties.position.value() == Catch::Approx(10.));
+    // unknown status, e.g. airplay
+    properties.playback_status = std::nullopt;
+    properties.advancePosition(5s);
+    REQUIRE(properties.position.value() == Catch::Approx(10.));
+
+    properties.playback_status = PlaybackStatus::kPlaying;
+    properties.position = std::nullopt;
+    properties.advancePosition(5s);
+    REQUIRE(!properties.position.has_value());
+}
+
 TEST_CASE("Airplay progress")
 {
     using streamreader::parseAirplayProgress;

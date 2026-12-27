@@ -153,6 +153,11 @@ source = tcp://127.0.0.1:{free_port()}?name=base&codec=pcm
                 assert metadata["title"] == "Title", metadata
                 assert metadata["artist"] == ["Artist"], metadata
                 assert metadata["artUrl"] == "http://127.0.0.1:8097/imageproxy/cover?size=512", metadata
+                # The position must also be correct for clients that connect later
+                start = stream(name)["properties"]["position"]
+                time.sleep(1.5)
+                progress = stream(name)["properties"]["position"] - start
+                assert 1.4 < progress < 10, progress
                 assert "controlscript" not in stream("Other")["uri"]["query"]
 
                 rpc("Stream.Control", {"id": name, "command": "next"})
