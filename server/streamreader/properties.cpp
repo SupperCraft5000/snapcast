@@ -174,7 +174,7 @@ void Properties::advancePosition(const std::chrono::duration<double>& elapsed)
     double new_position = position.value() + elapsed.count() * rate.value_or(1.f);
     if (metadata.has_value() && metadata->duration.has_value() && (metadata->duration.value() > 0))
         new_position = std::min<double>(new_position, metadata->duration.value());
-    position = static_cast<float>(std::max(0., new_position));
+    position = static_cast<float>(std::max<double>(0., new_position));
 }
 
 
