@@ -13,11 +13,39 @@ permissions:
 
 env:
   BOOST_VERSION: 1.92.0
-  SNAPWEB_VERSION: v0.9.2
+  # Web interface of this fork, built from this commit of the branch "eigener-release"
+  SNAPWEB_REPOSITORY: SupperCraft5000/snapweb
+  SNAPWEB_COMMIT: a83357677d33fb0a7bae3a907eba0c3a7d692241
   DEBIAN_FRONTEND: noninteractive
 
 jobs:
+  snapweb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.SNAPWEB_REPOSITORY }}
+          ref: ${{ env.SNAPWEB_COMMIT }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build
+        env:
+          GENERATE_SOURCEMAP: "false"
+        run: |
+          npm ci
+          echo VITE_APP_GITREV=\"$SNAPWEB_COMMIT\" >> .env
+          npm run build
+          ls -l dist dist/assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapweb
+          path: dist
+          if-no-files-found: error
+
   build:
+    needs: snapweb
     strategy:
       fail-fast: false
       matrix:
@@ -40,18 +68,20 @@ jobs:
       - name: Get dependencies
         run: |
           apt-get update
-          apt-get install -yq --no-install-recommends ca-certificates wget bzip2 unzip git build-essential debhelper fakeroot cmake pkg-config python3 \
+          apt-get install -yq --no-install-recommends ca-certificates wget bzip2 git build-essential debhelper fakeroot cmake pkg-config python3 \
             libasound2-dev libsoxr-dev libvorbis-dev libflac-dev libopus-dev libpulse-dev libavahi-client-dev \
             libexpat1-dev libssl-dev libpipewire-0.3-dev
       - uses: actions/checkout@v7
-      - name: Get Boost and Snapweb
+      - uses: actions/download-artifact@v4
+        with:
+          name: snapweb
+          path: snapweb
+      - name: Get Boost
         run: |
           BOOST=boost_$(echo $BOOST_VERSION | tr . _)
           wget -q https://archives.boost.io/release/$BOOST_VERSION/source/$BOOST.tar.bz2
           tar xjf $BOOST.tar.bz2
           mv $BOOST boost
-          wget -q https://github.com/snapcast/snapweb/releases/download/$SNAPWEB_VERSION/snapweb.zip
-          unzip -q snapweb.zip -d snapweb
       - name: Create changelog
         run: |
           ln -s extras/package/debian debian
@@ -115,6 +145,8 @@ jobs:
           snapserver --version
           test -x /usr/share/snapserver/plug-ins/meta_music_assistant.py
           test -f /usr/share/snapserver/snapweb/index.html
+          # The web interface of this fork, not the one of the original project
+          grep -q "Raum stummschalten" /usr/share/snapserver/snapweb/assets/index-*.js
           test "$(stat -c %U /var/lib/snapserver)" = snapserver
           python3 test/https_test.py /usr/bin/snapserver
           python3 test/music_assistant_integration_test.py /usr/bin/snapserver

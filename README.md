@@ -249,14 +249,11 @@ The [player setup guide](doc/player_setup.md) has instructions for
 
 Set volumes, mute and rename clients, group rooms and choose what they play.
 
-**In the browser:** The server comes with [Snapweb](https://github.com/snapcast/snapweb).
+**In the browser:** The packages of this fork come with a [new interface for Snapweb](https://github.com/SupperCraft5000/snapweb),
+the original project with [Snapweb](https://github.com/snapcast/snapweb).
 Open `http://<snapserver host>:1780`, or `https://<snapserver host>:1788` if [HTTPS](doc/configuration.md#https) is configured.
 
-<picture>
- <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/snapcast/snapweb/master/snapweb_dark.png">
- <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/snapcast/snapweb/master/snapweb_light.png">
- <img alt="Snapweb" src="https://raw.githubusercontent.com/snapcast/snapweb/master/snapweb_light.png">
-</picture>
+![Snapweb on three phones](https://raw.githubusercontent.com/SupperCraft5000/snapweb/eigener-release/doc/img/hero.jpg)
 
 **On Android:** [Snapdroid](https://github.com/snapcast/snapdroid) controls the rooms and is a client itself.
 
