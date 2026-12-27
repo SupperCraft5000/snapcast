@@ -13,6 +13,11 @@
 [![GitHub Downloads](https://img.shields.io/github/downloads/snapcast/snapcast/total)](https://github.com/snapcast/snapcast/releases)
 [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://www.paypal.me/badaix)
 
+> This is an unofficial fork of [snapcast/snapcast](https://github.com/snapcast/snapcast) with additional bug fixes,
+> see [Changes in this fork](#changes-in-this-fork) ([Deutsch](doc/fork.de.md)).
+> Badges, packages and download links on this page belong to the original project and do not contain these fixes.
+> Please do not report problems with this version to the original project.
+
 Snapcast is a multiroom client-server audio player, where all clients are time synchronized with the server to play perfectly synced audio. It's not a standalone player, but an extension that turns your existing audio player into a Sonos-like multiroom solution.  
 Audio is captured by the server and routed to the connected clients. Several players can feed audio to the server in parallel and clients can be grouped to play the same audio stream.  
 One of the most generic ways to use Snapcast is in conjunction with the music player daemon ([MPD](http://www.musicpd.org/)) or [Mopidy](https://www.mopidy.com/).
@@ -22,6 +27,20 @@ One of the most generic ways to use Snapcast is in conjunction with the music pl
  <source media="(prefers-color-scheme: light)" srcset="doc/Overview.png">
  <img alt="Snapcast" src="doc/Overview.png">
 </picture>
+
+## Changes in this fork
+
+Based on the `develop` branch of Snapcast (2 December 2026). The server changes have not been tested on a running system yet.
+
+| Problem | Fix | Issue |
+|---|---|---|
+| After a power loss `server.json` can be empty, all clients start with 100 % volume | The file is written completely, then swapped. If it cannot be swapped (e.g. a single file mounted into a container), it is overwritten as before | [#1569](https://github.com/snapcast/snapcast/issues/1569) |
+| A slow disk stops audio and time sync for all clients while the settings are saved | The settings are saved in a separate thread, status requests don't trigger a save | [#1570](https://github.com/snapcast/snapcast/issues/1570) |
+| `tcp://[::1]:1704` is not understood | IPv6 addresses in square brackets are supported | [#1472](https://github.com/snapcast/snapcast/issues/1472) |
+| A TCP stream cannot listen on `[::]` | Same fix, e.g. `tcp://[::]:4953?name=test&mode=server` | [#1198](https://github.com/snapcast/snapcast/issues/1198) |
+| The Windows client crashes when connected via IPv6 | The MAC address is also found for IPv6 | [#1581](https://github.com/snapcast/snapcast/issues/1581) |
+
+There are no packages of this fork, see [Installation](#installation) for how to build it from source.
 
 ## How does it work
 
