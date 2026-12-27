@@ -280,7 +280,7 @@ bool AuthInfo::hasPermission(const std::string& resource) const
     {
         auto not_perm_iter = std::find_if(role->permissions.begin(), role->permissions.end(), [&](const std::string& permission)
         {
-            if (!permission.empty() && (permission[0] != '-'))
+            if (permission.empty() || (permission[0] != '-'))
                 return false;
             return utils::string::wildcardMatch(permission.substr(1), resource);
         });

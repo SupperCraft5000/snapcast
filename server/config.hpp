@@ -439,6 +439,7 @@ public:
     json getServerStatus(const json& streams) const;
 
     /// Save config to file (json format). Blocks until the file is flushed to disk
+    /// Must not be called while holding "getMutex()"
     void save();
 
     /// Set directory and user/group of persistent "server.json"

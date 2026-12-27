@@ -130,6 +130,8 @@ void Config::save()
         std::string filename;
         std::string content;
         {
+            // Groups and clients are modified while holding "client_mutex_", they must not change while they are serialized
+            std::lock_guard<std::mutex> client_lock(client_mutex_);
             std::lock_guard<std::recursive_mutex> lock(mutex_);
             if (filename_.empty())
                 init();
@@ -138,7 +140,7 @@ void Config::save()
             content = clients.dump();
         }
 
-        // Write without holding "mutex_": a slow disk must not block audio and time sync
+        // Write without holding the locks: a slow disk must not block audio and time sync
         utils::file::writeFileAtomic(filename, content);
     }
     catch (const std::exception& e)
