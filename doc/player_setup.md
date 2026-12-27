@@ -237,6 +237,8 @@ Setup for an external Snapserver:
     token = <access token>
     # Address for the covers, must be reachable by the apps. Default: port 8097 of the same host
     #image_url = http://<address of Music Assistant>:8097
+    # Only for https:// with a self signed certificate or a private CA (PEM format)
+    #ca_file = /etc/snapserver/certs/music-assistant-ca.crt
     ```
 
  4. The token gives access to Music Assistant, so only the user running Snapserver should be able to read the file. The name of the user and group depends on the package, e.g. `snapserver` or `_snapserver`:
@@ -254,7 +256,7 @@ Setup for an external Snapserver:
 
 Music Assistant creates its streams itself. With `rpc_controlscript` the script is started for every added stream whose name starts with `Music Assistant - `. Streams that already have a control script are not changed.
 
-With `http://` the token is sent unencrypted, only use this in a trusted network. Everyone who can reach the control port of the Snapserver can control the playback.
+With `http://` the token is sent unencrypted, only use this in a trusted network. With `https://` the certificate of Music Assistant is always verified. Everyone who can reach the control port of the Snapserver can control the playback.
 
 ### Spotify
 

@@ -193,6 +193,18 @@ class MusicAssistantTest(unittest.TestCase):
             '{"id": 2, "method": "Plugin.Stream.Player.Control", "params": {"command": "next"}}')
         self.assertIn('error', self.sent[-1])
 
+    def test_ca_file(self):
+        def sslopt(**kwargs):
+            client = self.script.MusicAssistant(
+                'Music Assistant - x', 'https://ma:8095', 'secret', **kwargs)
+            app = mock.Mock()
+            app.run_forever.side_effect = KeyboardInterrupt
+            self.script.websocket.WebSocketApp = mock.Mock(return_value=app)
+            self.assertRaises(KeyboardInterrupt, client.run)
+            return app.run_forever.call_args.kwargs['sslopt']
+        self.assertIsNone(sslopt())
+        self.assertEqual(sslopt(ca_file='/ca.crt'), {'ca_certs': '/ca.crt'})
+
     def test_config_error_does_not_leak_the_token(self):
         with tempfile.TemporaryDirectory() as directory:
             (pathlib.Path(directory) / 'websocket.py').touch()

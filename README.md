@@ -71,6 +71,7 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes have no
 | Initial volume per client | `snapclient --initial-volume 30`, used if the server doesn't know the client yet | [#1288](https://github.com/snapcast/snapcast/issues/1288) |
 | Change the volume in steps | `"volume":{"delta":-5}` in [`Client.SetVolume`](doc/json_rpc_api/control.md#clientsetvolume) | [#626](https://github.com/snapcast/snapcast/issues/626) |
 | Track position and duration for AirPlay | Works automatically | [PR 1557](https://github.com/snapcast/snapcast/pull/1557) by @olekristensen |
+| HTTPS with an automatically created or your own certificate | [Setup](doc/configuration.md#https) | |
 | Music Assistant with your own Snapserver: title, cover and playback control | [Setup](doc/player_setup.md#music-assistant) | |
 | MPD: select a partition | `meta_mpd.py --partition=<name>` | [#1522](https://github.com/snapcast/snapcast/issues/1522), [PR 1525](https://github.com/snapcast/snapcast/pull/1525) by @davidgrillwatson |
 | MPD: covers from your own music collection | Works automatically, the internet is only searched if there is none | [#1529](https://github.com/snapcast/snapcast/issues/1529) |

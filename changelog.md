@@ -8,6 +8,7 @@
 - Client: Add option `--initial-volume` for clients that are not yet known to the server (Issue #1288)
 - Server: Support relative volume changes with `delta` in `Client.SetVolume` (Issue #626)
 - Server: Show track position and duration of airplay streams (PR #1557)
+- Server: Create a self signed certificate for HTTPS, options `create_certificate` and `certificate_name`
 - Server: Add control script `meta_music_assistant.py` and option `rpc_controlscript` for Music Assistant with an external Snapserver
 - Server: `meta_mpd.py`: add option `--partition` (Issue #1522, PR #1525)
 - Server: `meta_mpd.py`: prefer album art from MPD (Issue #1529)

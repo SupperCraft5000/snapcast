@@ -27,6 +27,7 @@
 #include "common/utils/string_utils.hpp"
 // #include "server/jwt.hpp"
 #include "server/authinfo.hpp"
+#include "server/certificate.hpp"
 #include "server/config.hpp"
 #include "server/server_settings.hpp"
 #include "server/streamreader/airplay_progress.hpp"
@@ -36,6 +37,10 @@
 // 3rd party headers
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#if defined(HAS_OPENSSL) && !defined(WINDOWS)
+#include <openssl/pem.h>
+#include <openssl/x509v3.h>
+#endif
 
 // standard headers
 #include <cstddef>
@@ -115,6 +120,52 @@ TEST_CASE("Initial volume in the hello message")
     hello.msg["InitialVolume"] = "30";
     REQUIRE(!hello.getInitialVolume().has_value());
 }
+
+#if defined(HAS_OPENSSL) && !defined(WINDOWS)
+TEST_CASE("Self signed certificate")
+{
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("snapcast_cert_test_" + std::to_string(getpid()));
+    fs::remove_all(dir);
+    auto read = [](const fs::path& filename)
+    {
+        std::ifstream ifs(filename);
+        return std::string(std::istreambuf_iterator<char>(ifs), {});
+    };
+
+    const auto files = certificate::createSelfSigned(dir, {"host.local", "192.168.1.2", "::1", "host.local", "bad name,DNS:evil"});
+    REQUIRE((fs::status(files.key).permissions() & (fs::perms::group_all | fs::perms::others_all)) == fs::perms::none);
+
+    BIO* bio = BIO_new_file(files.certificate.c_str(), "r");
+    X509* cert = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr);
+    BIO_free(bio);
+    REQUIRE(cert != nullptr);
+    CHECK(X509_check_host(cert, "host.local", 0, 0, nullptr) == 1);
+    CHECK(X509_check_host(cert, "evil", 0, 0, nullptr) == 0);
+    CHECK(X509_check_ip_asc(cert, "192.168.1.2", 0) == 1);
+    CHECK(X509_check_ip_asc(cert, "::1", 0) == 1);
+    CHECK(X509_check_ip_asc(cert, "192.168.1.3", 0) == 0);
+    CHECK(X509_check_ca(cert) == 0);
+    X509_free(cert);
+
+    // SHA-256: 32 bytes, separated by colons
+    CHECK(certificate::getFingerprint(files.certificate).size() == 95);
+    REQUIRE_THROWS(certificate::getFingerprint(dir / "missing.crt"));
+
+    // Existing files are kept
+    const auto content = read(files.certificate);
+    certificate::createSelfSigned(dir, {"other"});
+    CHECK(read(files.certificate) == content);
+
+    // Unusable files are replaced
+    std::ofstream(files.key, std::ios::trunc) << "damaged";
+    certificate::createSelfSigned(dir, {"other"});
+    CHECK(read(files.certificate) != content);
+
+    REQUIRE_THROWS(certificate::createSelfSigned(dir / "invalid", {"bad name"}));
+    fs::remove_all(dir);
+}
+#endif
 
 TEST_CASE("Control script for streams added via RPC")
 {

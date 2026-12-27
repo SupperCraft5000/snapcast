@@ -185,6 +185,11 @@ jobs:
           sudo apt-get install -yq python3-websocket
           python3 test/meta_music_assistant_test.py -v
           python3 test/music_assistant_integration_test.py ./bin/snapserver
+      - name: HTTPS test
+        timeout-minutes: 5
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: python3 test/https_test.py ./bin/snapserver
       - name: Client clock test
         timeout-minutes: 5
         env:

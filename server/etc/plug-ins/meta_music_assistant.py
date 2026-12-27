@@ -175,10 +175,12 @@ def create_properties(queue, image_url):
 class MusicAssistant:
     """Connection to the websocket API of Music Assistant"""
 
-    def __init__(self, stream, url, token, image_url=None):
+    def __init__(self, stream, url, token, image_url=None, ca_file=None):
         self._key = queue_key(stream)
         self._url = websocket_url(url)
         self._token = token
+        # Certificates are always verified, a private CA must be configured
+        self._sslopt = {"ca_certs": ca_file} if ca_file else None
         self._image_url = (image_url or default_image_url(url)).rstrip("/")
         self._lock = threading.RLock()
         self._callbacks = {}
@@ -198,7 +200,8 @@ class MusicAssistant:
         while True:
             self._ws = websocket.WebSocketApp(
                 self._url, on_message=self.on_message, on_error=self.on_error, on_close=self.on_close)
-            self._ws.run_forever(ping_interval=30, ping_timeout=10)
+            self._ws.run_forever(
+                ping_interval=30, ping_timeout=10, sslopt=self._sslopt)
             self.reset()
             time.sleep(RETRY_INTERVAL)
 
@@ -420,8 +423,12 @@ def main():
         with open(filename, encoding="utf-8") as file:
             config.read_file(file)
         section = config["music_assistant"]
+        ca_file = section.get("ca_file")
+        if ca_file:
+            with open(ca_file, encoding="utf-8"):
+                pass  # report a missing file at startup
         music_assistant = MusicAssistant(
-            stream, section["url"], section["token"], section.get("image_url"))
+            stream, section["url"], section["token"], section.get("image_url"), ca_file)
     except (OSError, KeyError, ValueError, configparser.Error) as e:
         # Don't print the exception text of the parser, it might contain the token
         reason = e if isinstance(e, OSError) else type(e).__name__
