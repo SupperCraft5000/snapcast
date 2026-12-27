@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snapcast fork: multiroom audio with Music Assistant and a new web interface</title>
+<meta name="description" content="Unofficial Snapcast fork with a new web interface, Music Assistant support, simple HTTPS and many bug fixes. Packages for Debian 13.">
+<link rel="canonical" href="https://suppercraft5000.github.io/snapcast/">
+<link rel="alternate" hreflang="en" href="https://suppercraft5000.github.io/snapcast/">
+<link rel="alternate" hreflang="de" href="https://suppercraft5000.github.io/snapcast/de/">
+<link rel="alternate" hreflang="x-default" href="https://suppercraft5000.github.io/snapcast/">
+<meta name="theme-color" content="#0b0716">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Snapcast fork: multiroom audio with Music Assistant and a new web interface">
+<meta property="og:description" content="Unofficial Snapcast fork with a new web interface, Music Assistant support, simple HTTPS and many bug fixes. Packages for Debian 13.">
+<meta property="og:url" content="https://suppercraft5000.github.io/snapcast/">
+<meta property="og:image" content="https://suppercraft5000.github.io/snapcast/img/hero.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap"><b>Snapcast <span style="color:var(--pink)">Fork</span></b>
+<a href="#new">What’s new</a>
+<a href="#install">Install</a>
+<a href="#questions">Questions</a>
+<a href="https://github.com/SupperCraft5000/snapcast">GitHub</a>
+<a href="de/" hreflang="de" lang="de">Deutsch</a></div></header>
+<main>
+<section class="hero"><div class="wrap">
+<h1>The same music in every room</h1>
+<p>Snapcast sends the audio of your player to all your speakers, in sync. This fork adds a new web interface, support for Music Assistant and many bug fixes.</p>
+<div class="acts"><a class="go" href="https://github.com/SupperCraft5000/snapcast/releases">Download packages</a><a href="https://github.com/SupperCraft5000/snapcast">Source code on GitHub</a></div>
+<img src="img/overview.svg" width="1600" height="940" alt="The Snapserver takes the audio of several sources and sends it to groups of rooms. You control it with a browser, an app or the API.">
+</div></section>
+<section id="new" class="alt"><div class="wrap split">
+<div><h2>Every room at a glance</h2>
+<p>The server comes with a new web interface. It shows what is playing where, with cover, progress and playback buttons.</p>
+<p>Set the volume of a single speaker or of a whole group, and choose the source for each room. It works on phones and desktops, in English and German.</p></div>
+<figure><img src="img/rooms.jpg" width="1600" height="900" loading="lazy" alt="Web interface with rooms, playback buttons and volume, on a tablet and a phone"><figcaption>The web interface with sample data</figcaption></figure>
+</div></section>
+<section><div class="wrap">
+<h2>What else this fork adds</h2>
+<div class="items">
+<div><h3>Music Assistant</h3><p>Keep your own Snapserver and still get title, cover and playback buttons. <a href="https://github.com/SupperCraft5000/snapcast/blob/develop/doc/player_setup.md#music-assistant">Set it up</a></p></div>
+<div><h3>HTTPS</h3><p>The server creates its own certificate, or you use one you already have. <a href="https://github.com/SupperCraft5000/snapcast/blob/develop/doc/configuration.md#https">Set it up</a></p></div>
+<div><h3>Volume</h3><p>New speakers can start at a fixed volume, and apps can change it in steps.</p></div>
+<div><h3>AirPlay and MPD</h3><p>Position and length for AirPlay. Partitions and your own covers for MPD.</p></div>
+</div></div></section>
+<section class="alt"><div class="wrap">
+<h2>Fixed problems</h2>
+<p>The list has about 20 fixes for the server and the client. Three examples:</p>
+<div class="pics">
+<figure><img src="img/power.jpg" width="1600" height="900" loading="lazy" alt=""><figcaption>Your settings survive a power cut.</figcaption></figure>
+<figure><img src="img/disk.jpg" width="1600" height="900" loading="lazy" alt=""><figcaption>Saving settings no longer stops the music.</figcaption></figure>
+<figure><img src="img/ipv6.jpg" width="1600" height="900" loading="lazy" alt=""><figcaption>IPv6 addresses work for sources and clients.</figcaption></figure>
+</div>
+<p style="margin-top:26px"><a href="https://github.com/SupperCraft5000/snapcast#changes-in-this-fork">See all changes</a></p>
+</div></section>
+<section id="install"><div class="wrap">
+<h2>Install it on Debian 13</h2>
+<p>There are packages for PCs (<code>amd64</code>) and 64 bit ARM boards (<code>arm64</code>). For other systems, <a href="https://github.com/SupperCraft5000/snapcast/blob/develop/doc/build.md">build it from source</a>.</p>
+<ol>
+<li>Download <code>snapserver</code> and <code>snapclient</code> from the <a href="https://github.com/SupperCraft5000/snapcast/releases">release page</a>.</li>
+<li>Install the server on the machine that has the music:<pre><code>sudo apt install ./snapserver_*_trixie.deb</code></pre></li>
+<li>Install the client in every room. It finds the server in the local network on its own:<pre><code>sudo apt install ./snapclient_*_trixie.deb</code></pre></li>
+<li>Connect your player. The <a href="https://github.com/SupperCraft5000/snapcast/blob/develop/doc/player_setup.md">player setup guide</a> covers Spotify, AirPlay, MPD, Mopidy and others.</li>
+<li>Open <code>http://&lt;server&gt;:1780</code> in a browser to set the volume and choose the source of each room.</li>
+</ol></div></section>
+<section id="questions" class="alt"><div class="wrap">
+<h2>Questions</h2>
+<dl>
+<dt>Is this the official Snapcast?</dt><dd>No. It is an unofficial fork of <a href="https://github.com/snapcast/snapcast">snapcast/snapcast</a> by Johannes Pohl. Please do not report problems with this version there.</dd>
+<dt>How well is it tested?</dt><dd>It runs on one Debian 13 server with Music Assistant. Most other combinations are only covered by automatic tests.</dd>
+<dt>Do I have to replace my clients?</dt><dd>No. The server still works with existing Snapcast clients. Fixes for the client only take effect where you install the new one.</dd>
+<dt>Can I go back?</dt><dd>Yes. Install the package of the original project with <code>sudo apt install --allow-downgrades ./snapserver_….deb</code>. Back up <code>/etc/snapserver.conf</code> and <code>/var/lib/snapserver</code> first.</dd>
+</dl></div></section>
+</main>
+<footer><div class="wrap"><p>Based on Snapcast by Johannes Pohl (badaix) and contributors. Several fixes come from their open pull requests. License: GPL-3.0. Made with help from Claude.</p></div></footer>
+</body>
+</html>
