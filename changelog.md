@@ -7,6 +7,10 @@
 ### Bugfixes
 
 - Fix crash when removing the last stream (Issue #1559, PR #1560)
+- Fix parsing of URIs with IPv6 addresses (Issue #1472, #1198)
+- Client: Fix crash on Windows when connected via IPv6 (Issue #1581)
+- Server: Save `server.json` atomically to not lose settings on power loss (Issue #1569)
+- Server: Don't block audio and time sync while saving `server.json` (Issue #1570)
 
 ### General
 

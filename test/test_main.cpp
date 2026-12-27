@@ -35,11 +35,19 @@
 
 // standard headers
 #include <cstddef>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <optional>
 #include <regex>
+#include <stdexcept>
 #include <system_error>
 #include <vector>
+
+#ifndef WINDOWS
+#include <unistd.h>
+#endif
 
 
 using namespace std;
@@ -256,6 +264,49 @@ TEST_CASE("JWT")
 #endif
 
 
+#ifndef WINDOWS
+TEST_CASE("Write file atomic")
+{
+    namespace fs = std::filesystem;
+    const auto dir = fs::temp_directory_path() / ("snapcast_test_" + std::to_string(::getpid()));
+    fs::create_directories(dir);
+    const auto file = dir / "server.json";
+    auto read = [](const fs::path& path)
+    {
+        std::ifstream ifs(path);
+        return std::string(std::istreambuf_iterator<char>(ifs), {});
+    };
+
+    // create a new file
+    utils::file::writeFileAtomic(file.native(), "a longer first content");
+    REQUIRE(read(file) == "a longer first content");
+
+    // replace existing content, keep permissions, don't leave a temporary file
+    fs::permissions(file, fs::perms::owner_read | fs::perms::owner_write);
+    utils::file::writeFileAtomic(file.native(), "second");
+    REQUIRE(read(file) == "second");
+    REQUIRE(fs::status(file).permissions() == (fs::perms::owner_read | fs::perms::owner_write));
+    REQUIRE(!fs::exists(file.native() + ".tmp"));
+
+    // symlinks are preserved
+    const auto link = dir / "link.json";
+    fs::create_symlink(file, link);
+    utils::file::writeFileAtomic(link.native(), "third");
+    REQUIRE(fs::is_symlink(link));
+    REQUIRE(read(file) == "third");
+
+    // temporary file cannot be created: overwrite in place
+    fs::create_directory(file.native() + ".tmp");
+    utils::file::writeFileAtomic(file.native(), "fourth");
+    REQUIRE(read(file) == "fourth");
+
+    REQUIRE_THROWS_AS(utils::file::writeFileAtomic((dir / "missing" / "file").native(), "x"), std::runtime_error);
+
+    fs::remove_all(dir);
+}
+#endif
+
+
 TEST_CASE("Uri")
 {
     StreamUri uri("pipe:///tmp/snapfifo?name=default&codec=flac");
@@ -278,6 +329,35 @@ TEST_CASE("Uri")
     REQUIRE(uri.user == "user");
     REQUIRE(uri.password.empty());
     REQUIRE(uri.port == 1788);
+
+    // IPv6 address literals
+    uri = StreamUri("tcp://[::1]:1704");
+    REQUIRE(uri.scheme == "tcp");
+    REQUIRE(uri.host == "::1");
+    REQUIRE(uri.port == 1704);
+    REQUIRE(uri.path.empty());
+    REQUIRE(uri.toString() == "tcp://[::1]:1704");
+    REQUIRE(uri.toJson()["host"] == "[::1]:1704");
+
+    uri = StreamUri("tcp://[::]?name=test&mode=server");
+    REQUIRE(uri.host == "::");
+    REQUIRE(!uri.port.has_value());
+    REQUIRE(uri.query["name"] == "test");
+    REQUIRE(uri.query["mode"] == "server");
+
+    uri = StreamUri("wss://user:pass@[2001:db8::1]:1788/path");
+    REQUIRE(uri.user == "user");
+    REQUIRE(uri.password == "pass");
+    REQUIRE(uri.host == "2001:db8::1");
+    REQUIRE(uri.port == 1788);
+    REQUIRE(uri.path == "/path");
+
+    uri = StreamUri("tcp://[fe80::1%25eth0]:1704");
+    REQUIRE(uri.host == "fe80::1%eth0");
+    REQUIRE(uri.toString() == uri.uri);
+
+    REQUIRE_THROWS_AS(StreamUri("tcp://[::1:1704"), std::invalid_argument);
+    REQUIRE_THROWS_AS(StreamUri("tcp://[::1]1704"), std::invalid_argument);
 
     // uri = StreamUri("scheme:[//host[:port]][/]path[?query=none][#fragment]");
     // Test with all fields
