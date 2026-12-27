@@ -26,10 +26,15 @@
 
 // 3rd party headers
 #include <boost/asio/connect.hpp>
+#include <boost/asio/socket_base.hpp>
 
 // standard headers
+#include <chrono>
 #include <cstdint>
 #include <memory>
+#if defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__)
+#include <netinet/tcp.h>
+#endif
 
 
 using namespace std;
@@ -41,11 +46,15 @@ static constexpr auto LOG_TAG = "TcpStream";
 
 TcpStream::TcpStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                      PcmStream::Source source)
-    : AsioStream<tcp::socket>(pcmListener, ioc, server_settings, uri, source), resolver_(strand_), reconnect_timer_(ioc)
+    : AsioStream<tcp::socket>(pcmListener, ioc, server_settings, uri, source), resolver_(strand_), reconnect_timer_(strand_)
 {
     static constexpr uint16_t DEFAULT_PORT = 4953;
     host_ = uri_.host;
     port_ = uri_.port.value_or(DEFAULT_PORT);
+
+    keepalive_idle_ = cpt::stoi(uri_.getQuery("keepalive", "20"));
+    if (keepalive_idle_ < 0)
+        throw SnapException("keepalive must be non-negative (seconds)");
 
     auto mode = uri_.getQuery("mode", "server");
     if (mode == "server")
@@ -70,52 +79,54 @@ void TcpStream::connect()
 
     if (is_server_)
     {
-        acceptor_->async_accept([this, self = shared_from_this()](boost::system::error_code ec, tcp::socket socket)
-        {
-            if (!ec)
-            {
-                LOG(DEBUG, LOG_TAG) << "New client connection\n";
-                stream_ = make_unique<tcp::socket>(std::move(socket));
-                on_connect();
-            }
-            else
-            {
-                LOG(ERROR, LOG_TAG) << "Accept failed: " << ec.message() << "\n";
-            }
-        });
+        if (!accepting_)
+            start_accept();
     }
     else
     {
         stream_ = make_unique<tcp::socket>(strand_);
-        // Resolve on every attempt, the address of the host might have changed
-        resolver_.async_resolve(host_, cpt::to_string(port_),
-                                [this, self = shared_from_this()](const boost::system::error_code& ec, const tcp::resolver::results_type& endpoints)
+        auto stream = stream_;
+        const auto generation = generation_;
+        auto retry = [this, self = shared_from_this(), generation]
         {
-            if (!active_ || (ec == boost::asio::error::operation_aborted))
+            wait(reconnect_timer_, 1s, [this, self, generation]
+            {
+                if (active_ && (generation == generation_))
+                    connect();
+            });
+        };
+
+        // Resolve on every attempt, the address of the host might have changed
+        resolver_.async_resolve(
+            host_, cpt::to_string(port_),
+            [this, self = shared_from_this(), stream, generation, retry](const boost::system::error_code& ec, const tcp::resolver::results_type& endpoints)
+        {
+            if (!active_ || (generation != generation_))
                 return;
 
             if (ec)
             {
                 LOG(DEBUG, LOG_TAG) << "Failed to resolve host '" << host_ << "': " << ec.message() << "\n";
-                wait(reconnect_timer_, 1s, [this, self = shared_from_this()] { connect(); });
+                retry();
                 return;
             }
 
-            boost::asio::async_connect(*stream_, endpoints,
-                                       [this, self = shared_from_this()](const boost::system::error_code& connect_ec, const tcp::endpoint& endpoint)
+            boost::asio::async_connect(*stream, endpoints,
+                                       [this, self, stream, generation, retry](const boost::system::error_code& connect_ec, const tcp::endpoint& endpoint)
             {
-                if (!active_ || (connect_ec == boost::asio::error::operation_aborted))
+                if (!active_ || (generation != generation_))
                     return;
 
                 if (!connect_ec)
                 {
+                    configure_socket(*stream);
                     LOG(DEBUG, LOG_TAG) << "Connected to " << endpoint << "\n";
                     on_connect();
                 }
                 else
                 {
                     LOG(DEBUG, LOG_TAG) << "Connect failed: " << connect_ec.message() << "\n";
-                    wait(reconnect_timer_, 1s, [this, self = shared_from_this()] { connect(); });
+                    retry();
                 }
             });
         });
@@ -127,9 +138,72 @@ void TcpStream::disconnect()
 {
     reconnect_timer_.cancel();
     resolver_.cancel();
-    if (acceptor_)
+    // Keep accepting new connections as long as the stream is active
+    if (!active_ && acceptor_)
         acceptor_->cancel();
     AsioStream<tcp::socket>::disconnect();
+}
+
+
+void TcpStream::start_accept()
+{
+    if (!active_ || accepting_)
+        return;
+    accepting_ = true;
+    acceptor_->async_accept([this, self = shared_from_this()](boost::system::error_code ec, tcp::socket socket)
+    {
+        accepting_ = false;
+        if (!active_)
+            return;
+        if (!ec)
+        {
+            configure_socket(socket);
+
+            // Doesn't throw if the client is already gone
+            boost::system::error_code endpoint_ec;
+            const auto endpoint = socket.remote_endpoint(endpoint_ec);
+            LOG(NOTICE, LOG_TAG) << "New client connection: " << (endpoint_ec ? endpoint_ec.message() : endpoint.address().to_string()) << "\n";
+            AsioStream<tcp::socket>::disconnect();
+            stream_ = make_unique<tcp::socket>(std::move(socket));
+            on_connect();
+            start_accept();
+        }
+        else
+        {
+            if (ec != boost::asio::error::operation_aborted)
+            {
+                LOG(ERROR, LOG_TAG) << "Accept failed: " << ec.message() << "\n";
+                // Wait before retrying to avoid busy loop on persistent error
+                wait(reconnect_timer_, 1s, [this, self = shared_from_this()] { start_accept(); });
+            }
+        }
+    });
+}
+
+
+void TcpStream::configure_socket(tcp::socket& socket)
+{
+    boost::system::error_code ec;
+    socket.set_option(boost::asio::socket_base::keep_alive(keepalive_idle_ > 0), ec);
+    if (ec)
+        LOG(WARNING, LOG_TAG) << "Could not configure TCP keepalive: " << ec.message() << "\n";
+#if defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__)
+    if (!ec && keepalive_idle_ > 0)
+    {
+        auto set_option = [&socket](int option, int value)
+        {
+            if (::setsockopt(socket.native_handle(), IPPROTO_TCP, option, &value, sizeof(value)) != 0)
+                LOG(WARNING, LOG_TAG) << "Could not configure TCP keepalive option " << option << "\n";
+        };
+#ifdef __APPLE__
+        set_option(TCP_KEEPALIVE, keepalive_idle_);
+#else
+        set_option(TCP_KEEPIDLE, keepalive_idle_);
+#endif
+        set_option(TCP_KEEPINTVL, 5);
+        set_option(TCP_KEEPCNT, 3);
+    }
+#endif
 }
 
 
