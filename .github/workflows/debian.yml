@@ -57,7 +57,7 @@ jobs:
           ln -s extras/package/debian debian
           extras/package/debian/changelog_md2deb.py changelog.md > changelog.deb
           # "~": the official release of the same version replaces this package
-          sed -i "1,/^snapcast (/s/^snapcast (\([^-)]*\)-1)/snapcast (\1~fork$(date -u +%Y%m%d).$(echo $GITHUB_SHA | cut -c1-8)-1)/" changelog.deb
+          sed -i "1,/^snapcast (/s/^snapcast (\([^-)]*\)-1)/snapcast (\1~fork$(date -u +%Y%m%d%H%M).$(echo $GITHUB_SHA | cut -c1-8)-1)/" changelog.deb
           mv changelog.deb debian/changelog
           head -3 debian/changelog
           dpkg-parsechangelog -S Version
