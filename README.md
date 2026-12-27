@@ -1,4 +1,4 @@
-# Snapcast
+<div align="center">
 
 <picture>
  <source media="(prefers-color-scheme: dark)" srcset="doc/Snapcast_800_dark.png">
@@ -6,26 +6,39 @@
  <img alt="Snapcast" src="doc/Snapcast_800.png">
 </picture>
 
-**S**y**n**chronous **a**udio **p**layer
+**The same music in every room, perfectly in sync.**
 
 [![CI](https://github.com/snapcast/snapcast/actions/workflows/ci.yml/badge.svg)](https://github.com/snapcast/snapcast/actions/workflows/ci.yml)
 [![Github Releases](https://img.shields.io/github/release/snapcast/snapcast.svg)](https://github.com/snapcast/snapcast/releases)
 [![GitHub Downloads](https://img.shields.io/github/downloads/snapcast/snapcast/total)](https://github.com/snapcast/snapcast/releases)
 [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://www.paypal.me/badaix)
 
+[Quick start](#quick-start) · [Installation](#installation) · [Configuration](#configuration) · [Control](#control) · [Apps and integrations](#apps-and-integrations) · [Documentation](#documentation)
+
+</div>
+
+> [!NOTE]
 > This is an unofficial fork of [snapcast/snapcast](https://github.com/snapcast/snapcast) with additional bug fixes,
 > see [Changes in this fork](#changes-in-this-fork) ([Deutsch](doc/fork.de.md)).
 > Badges, packages and download links on this page belong to the original project and do not contain these fixes.
 > Please do not report problems with this version to the original project.
 
-Snapcast is a multiroom client-server audio player, where all clients are time synchronized with the server to play perfectly synced audio. It's not a standalone player, but an extension that turns your existing audio player into a Sonos-like multiroom solution.  
-Audio is captured by the server and routed to the connected clients. Several players can feed audio to the server in parallel and clients can be grouped to play the same audio stream.  
-One of the most generic ways to use Snapcast is in conjunction with the music player daemon ([MPD](http://www.musicpd.org/)) or [Mopidy](https://www.mopidy.com/).
+## What is Snapcast?
+
+Snapcast turns your existing audio player into a multiroom system, similar to Sonos. It has two parts:
+
+- **Snapserver** takes the audio from your player and sends it to the network. You need it once.
+- **Snapclient** plays the audio. Run one in every room, for example on a Raspberry Pi with speakers.
+
+All clients follow the clock of the server, the deviation is typically below 0.2 ms.
+
+Snapcast doesn't play music on its own. It needs a source like [MPD](http://www.musicpd.org/), [Mopidy](https://www.mopidy.com/),
+Spotify, AirPlay or a line-in. You can use several sources at once and group the rooms as you like.
 
 <picture>
  <source media="(prefers-color-scheme: dark)" srcset="doc/Overview_dark.png">
  <source media="(prefers-color-scheme: light)" srcset="doc/Overview.png">
- <img alt="Snapcast" src="doc/Overview.png">
+ <img alt="Overview: audio players, Snapserver and Snapclients" src="doc/Overview.png">
 </picture>
 
 ## Changes in this fork
@@ -40,78 +53,93 @@ Based on the `develop` branch of Snapcast (2 December 2026). The server changes 
 | A TCP stream cannot listen on `[::]` | Same fix, e.g. `tcp://[::]:4953?name=test&mode=server` | [#1198](https://github.com/snapcast/snapcast/issues/1198) |
 | The Windows client crashes when connected via IPv6 | The MAC address is also found for IPv6 | [#1581](https://github.com/snapcast/snapcast/issues/1581) |
 
-There are no packages of this fork, see [Installation](#installation) for how to build it from source.
+There are no packages of this fork, you have to [build it from source](#build-from-source).
 
-## How does it work
+## Quick start
 
-The Snapserver reads PCM chunks from configurable stream sources:
+This example uses Debian, Ubuntu or Raspberry Pi OS and the packages of the original project.
+For other systems see [Installation](#installation).
 
-- **Named pipe**, e.g. `/tmp/snapfifo`
-- **ALSA** to capture line-in, microphone, alsa-loop (to capture audio from other players)
-- **TCP**
-- **stdout** of a process
-- Many more
+**1. Install the server** on the machine that has the music:
 
-The chunks are encoded and tagged with the local time. Supported codecs are:
+```bash
+sudo apt install snapserver
+```
 
-- **PCM** lossless uncompressed
-- **FLAC** lossless compressed [default]
-- **Vorbis** lossy compression
-- **Opus** lossy low-latency compression
+**2. Install a client** in every room. It finds the server in the local network on its own:
 
-The encoded chunks are sent via a TCP connection to the Snapclients.
-Each client does continuous time synchronization with the server, so that the client is always aware of the local server time.
-Every received chunk is first decoded and added to the client's chunk-buffer. Knowing the server's time, the chunk is played out using a system dependend low level audio API (e.g. ALSA) at the appropriate time. Time deviations are corrected by playing faster/slower, which is done by removing/duplicating single samples (a sample at 48kHz has a duration of ~0.02ms).
+```bash
+sudo apt install snapclient
+```
 
-Typically the deviation is below 0.2ms.
+**3. Test it.** Turn the volume down first, this plays loud noise on all clients. Stop it with <kbd>Ctrl</kbd>+<kbd>C</kbd>:
 
-For more information on the binary protocol, please see the [documentation](doc/binary_protocol.md).
+```bash
+cat /dev/urandom > /tmp/snapfifo
+```
+
+**4. Connect your player.** The [player setup guide](doc/player_setup.md) shows how to send its audio to Snapserver.
+
+**5. Control it.** Open `http://<snapserver host>:1780` in a browser to set volumes and group rooms.
+
+<details>
+<summary><b>No sound?</b></summary>
+
+- Raise the volume of the client with `alsamixer`.
+- If the client doesn't find the server, pass the address: `snapclient tcp://<snapserver host>:1704`
+- On a Raspberry Pi you might have to switch the audio output to the 3.5 mm jack:
+
+  ```bash
+  # The last number is the audio output with 1 being the 3.5 jack, 2 being HDMI and 0 being auto.
+  amixer cset numid=3 1
+  ```
+
+- Let the server play a WAV file. Add this to `/etc/snapserver.conf` and restart the server:
+
+  ```ini
+  [stream]
+  source = file:///home/user/Musik/Some%20wave%20file.wav?name=test
+  ```
+
+- To set up Wi-Fi on a Raspberry Pi, follow this [guide](https://www.raspberrypi.org/documentation/configuration/wireless/wireless-cli.md).
+
+</details>
 
 ## Installation
 
-You can either install Snapcast from a prebuilt package (recommended for new users), or build and install snapcast from source.
+### Packages
 
-### Install Linux packages (recommended for beginners)
+| System | How to install |
+|---|---|
+| Debian, Ubuntu, Raspberry Pi OS | [Guide](doc/install.md#debian) |
+| OpenWrt | [Guide](doc/install.md#openwrt) |
+| Alpine Linux | [Guide](doc/install.md#alpine-linux) |
+| Gentoo Linux | [Guide](doc/install.md#gentoo-linux) |
+| Arch Linux | [Guide](doc/install.md#archlinux) |
+| Void Linux | [Guide](doc/install.md#void-linux) |
+| macOS and Linux with [Homebrew](https://brew.sh) | `brew install snapcast` |
+| Android | [Snapdroid](https://github.com/snapcast/snapdroid/releases/latest), also on [Google Play](https://play.google.com/store/apps/details?id=de.badaix.snapcast) |
 
-Snapcast packages are available for several Linux distributions:
+### Build from source
 
-- [Debian](doc/install.md#debian)
-- [OpenWrt](doc/install.md#openwrt)
-- [Alpine Linux](doc/install.md#alpine-linux)
-- [Archlinux](doc/install.md#archlinux)
-- [Void Linux](doc/install.md#void-linux)
-
-### Install using Homebrew
-
-On macOS and Linux, snapcast can be installed using [Homebrew](https://brew.sh):
-
-```bash
-brew install snapcast
-```
-
-### Installation from source
-
-Please follow this [guide](doc/build.md) to build Snapcast for
-
-- [Linux](doc/build.md#linux-native)
-- [FreeBSD](doc/build.md#freebsd-native)
-- [macOS](doc/build.md#macos-native)
-- [Android](doc/build.md#android-cross-compile)
-- [OpenWrt](doc/build.md#openwrtlede-cross-compile)
-- [Buildroot](doc/build.md#buildroot-cross-compile)
-- [Raspberry Pi](doc/build.md#raspberry-pi-cross-compile)
-- [webOS](doc/build.md#webos-cross-compile)
-- [Windows](doc/build.md#windows-vcpkg)
-
+The [build guide](doc/build.md) covers
+[Linux, FreeBSD and macOS](doc/build.md#build-snapclient-and-snapserver),
+[Windows](doc/build.md#windows-vcpkg) (client only),
+[Android](doc/build.md#android-cross-compile),
+[OpenWrt](doc/build.md#openwrtlede-cross-compile),
+[Buildroot](doc/build.md#buildroot-cross-compile) and
+[webOS](doc/build.md#webos-cross-compile).
 
 ## Configuration
 
-After installation, Snapserver and Snapclient are started with the command line arguments that are configured in `/etc/default/snapserver` and `/etc/default/snapclient`.
-Allowed options are listed in the man pages (`man snapserver`, `man snapclient`) or by invoking the snapserver or snapclient with the `-h` option.
+| | Settings | Command line arguments | Help |
+|---|---|---|---|
+| **Server** | `/etc/snapserver.conf` | `/etc/default/snapserver` | `man snapserver` or `snapserver -h` |
+| **Client** | none | `/etc/default/snapclient` | `man snapclient` or `snapclient -h` |
 
-### Server
+### Server: audio sources
 
-The server configuration is done in `/etc/snapserver.conf`. Different audio sources can by configured in the `[stream]` section with a list of `source` options, e.g.:
+Every `source` line in the `[stream]` section of `/etc/snapserver.conf` adds an audio source:
 
 ```ini
 [stream]
@@ -119,24 +147,44 @@ source = pipe:///tmp/snapfifo?name=Radio&sampleformat=48000:16:2&codec=flac
 source = file:///home/user/Musik/Some%20wave%20file.wav?name=File
 ```
 
-Available stream sources are:
+| Source | Reads audio from |
+|---|---|
+| [pipe](doc/configuration.md#pipe) | a named pipe, works with most players |
+| [librespot](doc/configuration.md#librespot) | Spotify, launches librespot |
+| [airplay](doc/configuration.md#airplay) | AirPlay, launches shairport-sync |
+| [alsa](doc/configuration.md#alsa) | an ALSA device, e.g. line-in or microphone |
+| [pipewire](doc/configuration.md#pipewire) | PipeWire |
+| [jack](doc/configuration.md#jack) | a Jack server |
+| [tcp](doc/configuration.md#tcp-server) | a TCP socket, as server or client |
+| [process](doc/configuration.md#process) | the output of any program |
+| [file](doc/configuration.md#file) | a file with PCM audio |
+| [meta](doc/configuration.md#meta) | other sources, combined into one |
 
-- [pipe](doc/configuration.md#pipe): read audio from a named pipe
-- [alsa](doc/configuration.md#alsa): read audio from an alsa device
-- [librespot](doc/configuration.md#librespot): launches librespot and reads audio from stdout
-- [airplay](doc/configuration.md#airplay): launches airplay and read audio from stdout
-- [file](doc/configuration.md#file): read PCM audio from a file
-- [process](doc/configuration.md#process): launches a process and reads audio from stdout
-- [tcp](doc/configuration.md#tcp-server): receives audio from a TCP socket, can act as client or server
-- [pipewire](doc/configuration.md#pipewire): direct audio capture from PipeWire
-- [jack](doc/configuration.md#jack): receives audio from a Jack server
-- [meta](doc/configuration.md#meta): read and mix audio from other stream sources
+The audio is sent with one of these codecs:
 
-### Client
+| Codec | Quality |
+|---|---|
+| **FLAC** (default) | lossless, compressed |
+| **PCM** | lossless, uncompressed |
+| **Opus** | lossy, low latency |
+| **Vorbis** | lossy |
 
-The client will use as audio backend the system's low level audio API to have the best possible control and most precise timing to achieve perfectly synced playback.
+### Client: audio output
 
-Available audio backends are configured using the `--player` command line parameter:
+The client picks a suitable audio output for your system. These options change it:
+
+| Option | Meaning |
+|---|---|
+| `--list` or `-l` | list the available sound devices |
+| `--soundcard <index or name>` or `-s` | select a sound device |
+| `--player <name>` | select the audio backend, see below |
+| `--player <name>:?` | list the options of a backend |
+| `--sampleformat 48000:16:*` | resample, e.g. for sound cards that only support 48 kHz |
+
+<details>
+<summary><b>All audio backends and their parameters</b></summary>
+
+Parameters are appended to the name, e.g. `--player alsa:buffer_time=100`.
 
 | Backend   | OS      | Description  | Parameters |
 | --------- | ------- | ------------ | ---------- |
@@ -147,51 +195,35 @@ Available audio backends are configured using the `--player` command line parame
 | coreaudio | macOS   | Core Audio | |
 | wasapi    | Windows | Windows Audio Session API | |
 | sdl2      | All     | SDL2 Audio (fallback, assumes constant latency) | |
-| file      | All     | Write audio to file | `filename=<filename>` (`<filename>` = `stdout`, `stderr`, `null` or a filename)<br>`mode=[w\|a]` (`w`: write (discarding the content), `a`: append (keeping the content) |
+| file      | All     | Write audio to file | `filename=<filename>` (`<filename>` = `stdout`, `stderr`, `null` or a filename)<br>`mode=[w\|a]` (`w`: write (discarding the content), `a`: append (keeping the content)) |
 
-Parameters are appended to the player name, e.g. `--player alsa:buffer_time=100`. Use `--player <name>:?` to get a list of available options.  
-For some audio backends you can configure the PCM device using the `-s` or `--soundcard` parameter, the device is chosen by index or name. Available PCM devices can be listed with `-l` or `--list`  
-If you are running MPD and Shairport-sync into a soundcard that only supports 48000 sample rate, you can use `--sampleformat <arg>` and the snapclient will resample the audio from shairport-sync, for example, which is 44100 (i.e.  `--sampleformat 48000:16:*`)
+</details>
 
-## Test
+### Connect your player
 
-You can test your installation by copying random data into the server's fifo file
+The [player setup guide](doc/player_setup.md) has instructions for
+[MPD](doc/player_setup.md#mpd),
+[Mopidy](doc/player_setup.md#mopidy),
+[Spotify](doc/player_setup.md#spotify),
+[AirPlay](doc/player_setup.md#airplay),
+[PlexAmp](doc/player_setup.md#plexamp),
+[VLC](doc/player_setup.md#vlc),
+[mpv](doc/player_setup.md#mpv),
+[MPlayer](doc/player_setup.md#mplayer),
+[FFmpeg](doc/player_setup.md#ffmpeg),
+[Alsa](doc/player_setup.md#alsa),
+[PulseAudio](doc/player_setup.md#pulseaudio),
+[line-in](doc/player_setup.md#line-in) and
+[any other program](doc/player_setup.md#process).
 
-```shell
-cat /dev/urandom > /tmp/snapfifo
-```
-
-All connected clients should play random noise now. You might raise the client's volume with "alsamixer".
-It's also possible to let the server play a WAV file. Simply configure a `file` stream in `/etc/snapserver.conf`, and restart the server:
-
-```ini
-[stream]
-source = file:///home/user/Musik/Some%20wave%20file.wav?name=test
-```
-
-When you are using a Raspberry Pi, you might have to change your audio output to the 3.5mm jack:
-
-``` shell
-# The last number is the audio output with 1 being the 3.5 jack, 2 being HDMI and 0 being auto.
-amixer cset numid=3 1
-```
-
-To setup WiFi on a Raspberry Pi, you can follow this [guide](https://www.raspberrypi.org/documentation/configuration/wireless/wireless-cli.md)
+[Volumio](https://volumio.org/) and [RuneAudio](http://www.runeaudio.com/) are based on MPD.
 
 ## Control
 
-Snapcast can be controlled using a [JSON-RPC API](doc/json_rpc_api/control.md) over plain TCP, HTTP(S), or Websockets:
+Set volumes, mute and rename clients, group rooms and choose what they play.
 
-- Set client's volume
-- Mute clients
-- Rename clients
-- Assign a client to a stream
-- Manage groups
-- ...
-
-### WebApp
-
-The server is shipped with [Snapweb](https://github.com/snapcast/snapweb), this WebApp can be reached under `http://<snapserver host>:1780` or `https://<snapserver host>:1788`, if SSL is enabled (see [HTTPS configuration](doc/configuration.md#https)).
+**In the browser:** The server comes with [Snapweb](https://github.com/snapcast/snapweb).
+Open `http://<snapserver host>:1780`, or `https://<snapserver host>:1788` if [HTTPS](doc/configuration.md#https) is configured.
 
 <picture>
  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/snapcast/snapweb/master/snapweb_dark.png">
@@ -199,66 +231,58 @@ The server is shipped with [Snapweb](https://github.com/snapcast/snapweb), this 
  <img alt="Snapweb" src="https://raw.githubusercontent.com/snapcast/snapweb/master/snapweb_light.png">
 </picture>
 
-### Android client
-
-There is an Android client [snapdroid](https://github.com/snapcast/snapdroid) available in [Releases](https://github.com/snapcast/snapdroid/releases/latest) and on [Google Play](https://play.google.com/store/apps/details?id=de.badaix.snapcast)
+**On Android:** [Snapdroid](https://github.com/snapcast/snapdroid) controls the rooms and is a client itself.
 
 ![Snapcast for Android](doc/snapcast_android_scaled.png)
 
-### Contributions
+**From your own programs:** Use the [JSON-RPC API](doc/json_rpc_api/control.md) over TCP, HTTP(S) or Websockets.
 
-There is also an unofficial WebApp from @atoomic [atoomic/snapcast-volume-ui](https://github.com/atoomic/snapcast-volume-ui).
-This app lists all clients connected to a server and allows you to control individually the volume of each client.
-Once installed, you can use any mobile device, laptop, desktop, or browser.
+## Apps and integrations
 
-There is also an [unofficial FHEM module](https://forum.fhem.de/index.php/topic,62389.0.html) from @unimatrix27 which integrates a Snapcast controller into the [FHEM](https://fhem.de/fhem.html) home automation system.
+These projects are made by the community:
 
-There is a [snapcast component for Home Assistant](https://home-assistant.io/components/media_player.snapcast/) which integrates a Snapcast controller in to the [Home Assistant](https://home-assistant.io/) home automation system and a [snapcast python plugin for Domoticz](https://github.com/akamming/domoticz-snapcast) to integrate a Snapcast controller into the [Domoticz](https://domoticz.com/) home automation system.
+| Project | What it does |
+|---|---|
+| [Home Assistant](https://home-assistant.io/components/media_player.snapcast/) | Control Snapcast from Home Assistant |
+| [Music Assistant](https://www.music-assistant.io) | Manages local music and streaming services, plays on Snapcast clients |
+| [Domoticz plugin](https://github.com/akamming/domoticz-snapcast) | Control Snapcast from [Domoticz](https://domoticz.com/) |
+| [FHEM module](https://forum.fhem.de/index.php/topic,62389.0.html) | Control Snapcast from [FHEM](https://fhem.de/fhem.html), by @unimatrix27 |
+| [Snap.Net](https://github.com/stijnvdb88/snap.net) | Control and player for Windows, also runs on Android, limited support for iOS |
+| [Snapclient for ESP32](https://github.com/CarlosDerSeher/snapclient) | Small, low-power client for ESP32 microcontrollers |
+| [HydraPlay](https://github.com/mariolukas/HydraPlay) | Web interface for Snapcast with multiple Mopidy instances |
+| [snapcast-volume-ui](https://github.com/atoomic/snapcast-volume-ui) | Web interface for the volume of each client, by @atoomic |
+| [snapcastr](https://github.com/xkonni/snapcastr) | Web interface in Python, based on [python-snapcast](https://github.com/happyleavesaoc/python-snapcast) |
+| [snapcast-websockets-ui](https://github.com/derglaus/snapcast-websockets-ui) | Web interface, runs in the browser, needs [websockify](https://github.com/novnc/websockify) |
+| [snapmixer](https://github.com/tremby/snapmixer) | Volume control in the terminal |
 
-There is also support for [Music Assistant](https://www.music-assistant.io), a powerful music management system designed to work with Home Assistant. It enables seamless streaming to Snapcast clients from local files or streaming services, with advanced features like multi-room playback, metadata management, and automated library organization.
+## How does it work?
 
-For a web interface in Python, see [snapcastr](https://github.com/xkonni/snapcastr), based on [python-snapcast](https://github.com/happyleavesaoc/python-snapcast). This interface controls client volume and assigns streams to groups.
-
-Another web interface running on any device is [snapcast-websockets-ui](https://github.com/derglaus/snapcast-websockets-ui), running entirely in the browser, which needs [websockify](https://github.com/novnc/websockify). No configuration needed; features almost all functions; still needs some tuning for the optics.
-
-A web interface called [HydraPlay](https://github.com/mariolukas/HydraPlay) integrates Snapcast and multiple Mopidy instances. It is JavaScript based and uses Angular 7. A Snapcast web socket proxy server is needed to connect Snapcast to HydraPlay over web sockets.
-
-For Windows, there's [Snap.Net](https://github.com/stijnvdb88/snap.net), a control client and player. It runs in the tray and lets you adjust client volumes with just a few clicks. The player simplifies setting up snapclient to play your music through multiple Windows sound devices simultaneously: pc speakers, hdmi audio, any usb audio devices you may have, etc. Snap.Net also runs on Android, and has limited support for iOS.
-
-If you need an extremely small form factor and low power consumption, there is a microcontroller implementation of Snapclient written in C. The [**Snapclient for ESP32**](https://github.com/CarlosDerSeher/snapclient) project provides a lightweight, Snapcast client that runs on ESP32/ESP32-S2 microcontrollers and delivers excellent multiroom synchronization with very low latency.
-
-There's [snapmixer](https://github.com/tremby/snapmixer), a text-mode volume control for all groups and clients.
-
-## Setup of audio players/server
-
-Snapcast can be used with a number of different audio players and servers, and so it can be integrated into your favorite audio-player solution and make it synced-multiroom capable.
-The only requirement is that the player's audio can be redirected into the Snapserver's fifo `/tmp/snapfifo`. In the following configuration hints for [MPD](http://www.musicpd.org/) and [Mopidy](https://www.mopidy.com/) are given, which are base of other audio player solutions, like [Volumio](https://volumio.org/) or [RuneAudio](http://www.runeaudio.com/) (both MPD).
-
-The goal is to build the following chain:
-
-```plain
-audio player software -> snapfifo -> snapserver -> network -> snapclient -> alsa
+```mermaid
+flowchart LR
+    P[Audio player] --> S[Snapserver]
+    S -- network --> A[Snapclient<br>living room] --> LA[Speakers]
+    S -- network --> B[Snapclient<br>kitchen] --> LB[Speakers]
 ```
 
-This [guide](doc/player_setup.md) shows how to configure different players/audio sources to redirect their audio signal into the Snapserver's fifo:
+1. The server splits the audio into small chunks, encodes them and adds the current time.
+2. The chunks are sent to the clients over TCP. Each client continuously compares its clock with the server.
+3. The client decodes the chunks, keeps them in a buffer and plays them at exactly the right time.
+4. Small deviations are corrected by removing or duplicating single samples. At 48 kHz a sample lasts about 0.02 ms.
 
-- [MPD](doc/player_setup.md#mpd)
-- [Mopidy](doc/player_setup.md#mopidy)
-- [FFmpeg](doc/player_setup.md#ffmpeg)
-- [mpv](doc/player_setup.md#mpv)
-- [MPlayer](doc/player_setup.md#mplayer)
-- [Alsa](doc/player_setup.md#alsa)
-- [PulseAudio](doc/player_setup.md#pulseaudio)
-- [AirPlay](doc/player_setup.md#airplay)
-- [Spotify](doc/player_setup.md#spotify)
-- [Process](doc/player_setup.md#process)
-- [Line-in](doc/player_setup.md#line-in)
-- [VLC](doc/player_setup.md#vlc)
-- [PlexAmp](doc/player_setup.md#plexamp)
+The details are described in the [binary protocol](doc/binary_protocol.md).
 
-## Roadmap
+## Documentation
 
-Unordered list of features that should make it into the v1.0
+- [Install packages](doc/install.md)
+- [Build from source](doc/build.md)
+- [Configure sources and HTTPS](doc/configuration.md)
+- [Set up audio players](doc/player_setup.md)
+- [JSON-RPC API](doc/json_rpc_api/control.md)
+- [Binary protocol](doc/binary_protocol.md)
+- [Changelog](changelog.md)
+
+<details>
+<summary><b>Roadmap to v1.0</b></summary>
 
 - [X] **Remote control** JSON-RPC API to change client latency, volume, zone,...
 - [X] **Android client** JSON-RPC client and Snapclient
@@ -271,3 +295,9 @@ Unordered list of features that should make it into the v1.0
 - [X] **Ports** Snapclient for Windows, Mac OS X,...
 - [ ] **JSON-RPC** Possibility to add, remove, rename streams
 - [ ] **Protocol specification** Snapcast binary streaming protocol, JSON-RPC protocol
+
+</details>
+
+## License
+
+[GNU GPL 3](LICENSE), like the original project by Johannes Pohl.
