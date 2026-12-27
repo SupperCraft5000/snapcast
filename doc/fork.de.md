@@ -39,6 +39,7 @@ Sie laufen auf einem Server mit Debian 13 und Music Assistant, die meisten ander
 | Position und Titellänge bei AirPlay | Automatisch | [PR 1557](https://github.com/snapcast/snapcast/pull/1557) von @olekristensen |
 | HTTPS mit selbst erstelltem oder eigenem Zertifikat | [Einrichtung](configuration.md#https) (englisch) | |
 | Music Assistant mit eigenem Snapserver: Titel, Cover und Steuerung | [Einrichtung](player_setup.md#music-assistant) (englisch) | |
+| Streams umbenennen | [`Stream.SetName`](json_rpc_api/control.md#streamsetname) (englisch) | |
 | MPD: Partition auswählen | `meta_mpd.py --partition=<Name>` | [#1522](https://github.com/snapcast/snapcast/issues/1522), [PR 1525](https://github.com/snapcast/snapcast/pull/1525) von @davidgrillwatson |
 | MPD: Cover aus der eigenen Musiksammlung | Automatisch, im Internet wird nur gesucht, wenn keins vorhanden ist | [#1529](https://github.com/snapcast/snapcast/issues/1529) |
 

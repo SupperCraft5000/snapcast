@@ -167,13 +167,41 @@ source = tcp://127.0.0.1:{free_port()}?name=base&codec=pcm
                 assert commands[0] == ("auth", {"token": "secret"}), commands
                 assert commands[-1][1] == {"queue_id": "ma_kitchen-1"}, commands
 
+                def display_name(name):
+                    return stream(name)["uri"]["query"].get("display_name")
+
+                # The display name can be changed, the id must stay the same
+                assert display_name(name) is None
+                assert rpc("Stream.SetName", {"id": name, "name": " Küche "}) == {"name": "Küche"}
+                assert display_name(name) == "Küche"
+                assert stream(name)["uri"]["query"]["name"] == name
+                rpc("Stream.SetName", {"id": "base", "name": "Line-in"})
+                rpc("Stream.SetName", {"id": "Other", "name": "Temporary"})
+                rpc("Stream.SetName", {"id": "Other", "name": ""})
+                assert display_name("Other") is None
+
+                # Music Assistant removes its streams and adds them again
+                rpc("Stream.RemoveStream", {"id": name})
+                add(name)
+                assert display_name(name) == "Küche"
+
                 rpc("Stream.RemoveStream", {"id": name})
                 assert process.poll() is None
                 process.terminate()
                 process.wait(timeout=10)
+                names = json.loads((root / "server.json").read_text(encoding="utf-8"))["StreamNames"]
+                assert names == {name: "Küche", "base": "Line-in"}, names
+
+                # The names are kept when the server restarts
+                process = subprocess.Popen([str(binary), "--config", str(root / "server.conf")],
+                                           env=env, stdout=log, stderr=subprocess.STDOUT)
+                wait_for(server_started)
+                assert display_name("base") == "Line-in"
+                process.terminate()
+                process.wait(timeout=10)
                 log.seek(0)
                 assert "secret" not in log.read(), "The token must not be logged"
-                print("PASS: metadata, control and removal")
+                print("PASS: metadata, control, display names and removal")
             except BaseException:
                 log.seek(0)
                 print(log.read()[-20000:], file=sys.stderr)

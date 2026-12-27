@@ -10,6 +10,7 @@
 - Server: Show track position and duration of airplay streams (PR #1557)
 - Server: Create a self signed certificate for HTTPS, options `create_certificate` and `certificate_name`
 - Server: Add control script `meta_music_assistant.py` and option `rpc_controlscript` for Music Assistant with an external Snapserver
+- Server: Rename streams with `Stream.SetName`, the display name is saved in `server.json`
 - Server: `meta_mpd.py`: add option `--partition` (Issue #1522, PR #1525)
 - Server: `meta_mpd.py`: prefer album art from MPD (Issue #1529)
 

@@ -70,6 +70,7 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes run on 
 | Track position and duration for AirPlay | Works automatically | [PR 1557](https://github.com/snapcast/snapcast/pull/1557) by @olekristensen |
 | HTTPS with an automatically created or your own certificate | [Setup](doc/configuration.md#https) | |
 | Music Assistant with your own Snapserver: title, cover and playback control | [Setup](doc/player_setup.md#music-assistant) | |
+| Rename streams | [`Stream.SetName`](doc/json_rpc_api/control.md#streamsetname) | |
 | MPD: select a partition | `meta_mpd.py --partition=<name>` | [#1522](https://github.com/snapcast/snapcast/issues/1522), [PR 1525](https://github.com/snapcast/snapcast/pull/1525) by @davidgrillwatson |
 | MPD: covers from your own music collection | Works automatically, the internet is only searched if there is none | [#1529](https://github.com/snapcast/snapcast/issues/1529) |
 
@@ -314,8 +315,8 @@ The details are described in the [binary protocol](doc/binary_protocol.md).
 - [X] **Hi-Res audio** support (like 96kHz 24bit)
 - [X] **Groups** support multiple Groups of clients ("Zones")
 - [X] **Ports** Snapclient for Windows, Mac OS X,...
-- [ ] **JSON-RPC** Possibility to add, remove, rename streams
-- [ ] **Protocol specification** Snapcast binary streaming protocol, JSON-RPC protocol
+- [X] **JSON-RPC** Possibility to add, remove, rename streams
+- [X] **Protocol specification** [Snapcast binary streaming protocol](doc/binary_protocol.md), [JSON-RPC protocol](doc/json_rpc_api/control.md)
 
 </details>
 

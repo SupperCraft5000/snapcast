@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -477,6 +478,11 @@ public:
     /// @return complete server status, including @p streams
     json getServerStatus(const json& streams) const;
 
+    /// @return the display name of the stream with id @p stream_id, empty if the stream was not renamed
+    std::string getStreamName(const std::string& stream_id) const;
+    /// Set the display name @p name of the stream with id @p stream_id, an empty name restores the default
+    void setStreamName(const std::string& stream_id, const std::string& name);
+
     /// Save config to file (json format). Blocks until the file is flushed to disk
     /// Must not be called while holding "getMutex()"
     void save();
@@ -502,8 +508,9 @@ private:
     /// d'tor
     ~Config();
 
-    mutable std::recursive_mutex mutex_; ///< to protect members
-    std::mutex client_mutex_;            ///< returned by "getMutex()", TODO: check this
-    std::mutex save_mutex_;              ///< serialize writing the config file, must be locked before "mutex_"
-    std::string filename_;               ///< filename to persist the config
+    mutable std::recursive_mutex mutex_;              ///< to protect members
+    std::mutex client_mutex_;                         ///< returned by "getMutex()", TODO: check this
+    std::mutex save_mutex_;                           ///< serialize writing the config file, must be locked before "mutex_"
+    std::string filename_;                            ///< filename to persist the config
+    std::map<std::string, std::string> stream_names_; ///< stream id => display name
 };
