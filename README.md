@@ -16,7 +16,8 @@
 > [!NOTE]
 > This is an unofficial fork of [snapcast/snapcast](https://github.com/snapcast/snapcast) with additional bug fixes,
 > see [Changes in this fork](#changes-in-this-fork) ([Deutsch](doc/fork.de.md)).
-> Badges, packages and download links on this page belong to the original project and do not contain these fixes.
+> Packages with these fixes are on the [release page of this fork](https://github.com/SupperCraft5000/snapcast/releases).
+> Badges and all other download links on this page belong to the original project and do not contain them.
 > Please do not report problems with this version to the original project.
 
 ## What is Snapcast?
@@ -31,15 +32,11 @@ All clients follow the clock of the server, the deviation is typically below 0.2
 Snapcast doesn't play music on its own. It needs a source like [MPD](http://www.musicpd.org/), [Mopidy](https://www.mopidy.com/),
 Spotify, AirPlay or a line-in. You can use several sources at once and group the rooms as you like.
 
-<picture>
- <source media="(prefers-color-scheme: dark)" srcset="doc/Overview_dark.png">
- <source media="(prefers-color-scheme: light)" srcset="doc/Overview.png">
- <img alt="Overview: audio players, Snapserver and Snapclients" src="doc/Overview.png">
-</picture>
+![Overview: the Snapserver takes the audio of several sources and sends it to groups of rooms, controlled by browser, app or API](doc/img/overview.svg)
 
 ## Changes in this fork
 
-Based on the `develop` branch of Snapcast (2 December 2026). The changes have not been tested on a running system yet.
+Based on the `develop` branch of Snapcast (2 December 2026). The changes run on one Debian 13 server with Music Assistant, most other combinations are only covered by the automatic tests.
 
 | Problem | Fix | Issue |
 |---|---|---|
@@ -80,7 +77,7 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes have no
 |---|---|---|
 | ![Settings survive a power cut](doc/img/power.jpg) | ![Saving no longer stops the music](doc/img/disk.jpg) | ![Ready for IPv6](doc/img/ipv6.jpg) |
 
-There are no packages of this fork, you have to [build it from source](#build-from-source).
+Packages for Debian 13 (amd64 and arm64) are on the [release page of this fork](https://github.com/SupperCraft5000/snapcast/releases), for other systems [build it from source](#build-from-source).
 
 ## Quick start
 

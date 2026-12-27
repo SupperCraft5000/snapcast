@@ -3,7 +3,7 @@
 [English](../README.md#changes-in-this-fork)
 
 Inoffizieller Fork von [snapcast/snapcast](https://github.com/snapcast/snapcast) mit zusätzlichen Fehlerbehebungen, Stand `develop` vom 2. Dezember 2026.
-Die Änderungen wurden noch nicht im laufenden Betrieb getestet.
+Sie laufen auf einem Server mit Debian 13 und Music Assistant, die meisten anderen Kombinationen sind nur durch die automatischen Tests abgedeckt.
 
 ![Snapcast](img/hero.jpg)
 
@@ -42,5 +42,5 @@ Die Änderungen wurden noch nicht im laufenden Betrieb getestet.
 | MPD: Partition auswählen | `meta_mpd.py --partition=<Name>` | [#1522](https://github.com/snapcast/snapcast/issues/1522), [PR 1525](https://github.com/snapcast/snapcast/pull/1525) von @davidgrillwatson |
 | MPD: Cover aus der eigenen Musiksammlung | Automatisch, im Internet wird nur gesucht, wenn keins vorhanden ist | [#1529](https://github.com/snapcast/snapcast/issues/1529) |
 
-Fertige Pakete dieses Forks gibt es nicht, er muss [selbst gebaut](build.md) werden.
+Pakete für Debian 13 (amd64 und arm64) gibt es auf der [Release-Seite dieses Forks](https://github.com/SupperCraft5000/snapcast/releases), für andere Systeme muss er [selbst gebaut](build.md) werden.
 Probleme mit dieser Version bitte nicht beim Originalprojekt melden.
