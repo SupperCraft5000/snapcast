@@ -272,4 +272,17 @@ std::string tolower_copy(const std::string& s)
     return tolower(str);
 }
 
+
+bool timing_safe_equals(const std::string& a, const std::string& b)
+{
+    if (a.size() != b.size())
+        return false;
+
+    // volatile: the compiler must not optimize this to an early exit
+    volatile unsigned char diff = 0;
+    for (size_t n = 0; n < a.size(); ++n)
+        diff = static_cast<unsigned char>(diff | (static_cast<unsigned char>(a[n]) ^ static_cast<unsigned char>(b[n])));
+    return diff == 0;
+}
+
 } // namespace utils::string

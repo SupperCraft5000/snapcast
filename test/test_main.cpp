@@ -115,6 +115,14 @@ TEST_CASE("String utils")
     std::string password = split_right(right, ':', role);
     REQUIRE(password == "password:with:colons");
     REQUIRE(role == "role");
+
+    REQUIRE(timing_safe_equals("", ""));
+    REQUIRE(timing_safe_equals("foo", "foo"));
+    REQUIRE(!timing_safe_equals("foo", ""));
+    REQUIRE(!timing_safe_equals("", "foo"));
+    REQUIRE(!timing_safe_equals("foo", "bar"));
+    REQUIRE(!timing_safe_equals("foo", "foobar"));
+    REQUIRE(!timing_safe_equals("foobar", "foobaz"));
 }
 
 

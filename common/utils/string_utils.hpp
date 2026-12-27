@@ -126,5 +126,9 @@ std::string& tolower(std::string& s);
 /// @return @p s converted to lowercase
 std::string tolower_copy(const std::string& s);
 
+/// Compare the secrets @p a and @p b. The runtime depends on the length, but not on the position of the first difference
+/// @return true if the strings are equal
+bool timing_safe_equals(const std::string& a, const std::string& b);
+
 
 } // namespace utils::string
