@@ -1,0 +1,126 @@
+# Builds the packages for the current Debian release on GitHub's own runners.
+# "package.yml" of the original project needs a self-hosted Raspberry Pi and creates a release.
+name: Debian package
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/debian-package
+
+permissions:
+  contents: read
+
+env:
+  BOOST_VERSION: 1.92.0
+  SNAPWEB_VERSION: v0.9.2
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        variant: [default, with-pulse, with-pipewire]
+        include:
+          - arch: amd64
+            os: ubuntu-24.04
+          - arch: arm64
+            os: ubuntu-24.04-arm
+          - variant: with-pulse
+            options: -DBUILD_WITH_PULSE=ON
+          - variant: with-pipewire
+            options: -DBUILD_WITH_PIPEWIRE=ON
+    name: build (${{ matrix.arch }}, ${{ matrix.variant }})
+    runs-on: ${{ matrix.os }}
+    container: debian:trixie
+    timeout-minutes: 60
+    steps:
+      - name: Get dependencies
+        run: |
+          apt-get update
+          apt-get install -yq --no-install-recommends ca-certificates wget bzip2 unzip git build-essential debhelper fakeroot cmake pkg-config python3 \
+            libasound2-dev libsoxr-dev libvorbis-dev libflac-dev libopus-dev libpulse-dev libavahi-client-dev \
+            libexpat1-dev libssl-dev libpipewire-0.3-dev
+      - uses: actions/checkout@v7
+      - name: Get Boost and Snapweb
+        run: |
+          BOOST=boost_$(echo $BOOST_VERSION | tr . _)
+          wget -q https://archives.boost.io/release/$BOOST_VERSION/source/$BOOST.tar.bz2
+          tar xjf $BOOST.tar.bz2
+          mv $BOOST boost
+          wget -q https://github.com/snapcast/snapweb/releases/download/$SNAPWEB_VERSION/snapweb.zip
+          unzip -q snapweb.zip -d snapweb
+      - name: Create changelog
+        run: |
+          ln -s extras/package/debian debian
+          extras/package/debian/changelog_md2deb.py changelog.md > changelog.deb
+          # "~": the official release of the same version replaces this package
+          sed -i "1,/^snapcast (/s/^snapcast (\([^-)]*\)-1)/snapcast (\1~fork$(date -u +%Y%m%d).$(echo $GITHUB_SHA | cut -c1-8)-1)/" changelog.deb
+          mv changelog.deb debian/changelog
+          head -3 debian/changelog
+          dpkg-parsechangelog -S Version
+      - name: Create deb package
+        run: |
+          fakeroot make -f debian/rules CMAKEFLAGS="-DBOOST_ROOT=$PWD/boost -DCMAKE_BUILD_TYPE:STRING=Release -DREVISION=$GITHUB_SHA -DSNAPWEB_DIR:STRING=$PWD/snapweb ${{ matrix.options }}" binary
+          mkdir packages
+          for file in ../snap*_${{ matrix.arch }}.deb; do
+            name=$(basename $file .deb)
+            [ "${{ matrix.variant }}" = default ] || name=${name}_${{ matrix.variant }}
+            # "~" is not allowed in all file names
+            mv $file "packages/$(echo $name | tr '~' '.')_trixie.deb"
+          done
+          # PulseAudio only affects the client
+          [ "${{ matrix.variant }}" != with-pulse ] || rm packages/snapserver_*
+          ls -l packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debian-trixie-${{ matrix.arch }}-${{ matrix.variant }}
+          path: packages/*.deb
+          if-no-files-found: error
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        variant: [default, with-pulse, with-pipewire]
+        include:
+          - arch: amd64
+            os: ubuntu-24.04
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    name: test (${{ matrix.arch }}, ${{ matrix.variant }})
+    runs-on: ${{ matrix.os }}
+    container: debian:trixie
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: debian-trixie-${{ matrix.arch }}-${{ matrix.variant }}
+          path: packages
+      - name: Install in a clean system
+        run: |
+          apt-get update
+          apt-get install -yq --no-install-recommends ./packages/*.deb
+          dpkg -l 'snap*' | grep ^ii
+          snapclient --version
+      - name: Test the installed server
+        if: matrix.variant != 'with-pulse'
+        run: |
+          apt-get install -yq --no-install-recommends python3 python3-websocket openssl
+          snapserver --version
+          test -x /usr/share/snapserver/plug-ins/meta_music_assistant.py
+          test -f /usr/share/snapserver/snapweb/index.html
+          test "$(stat -c %U /var/lib/snapserver)" = snapserver
+          python3 test/https_test.py /usr/bin/snapserver
+          python3 test/music_assistant_integration_test.py /usr/bin/snapserver
+          # Start with the installed configuration, as in the systemd service
+          runuser -u snapserver -- env HOME=/var/lib/snapserver timeout --preserve-status -s TERM 5 \
+            snapserver --logging.sink=stdout --server.datadir=/var/lib/snapserver --server.mdns_enabled=false
+          test -s /var/lib/snapserver/server.json || ls -l /var/lib/snapserver
+      - name: Remove
+        run: apt-get purge -yq snapclient $([ "${{ matrix.variant }}" = with-pulse ] || echo snapserver)
