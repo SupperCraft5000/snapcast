@@ -111,7 +111,7 @@ jobs:
       - name: Test the installed server
         if: matrix.variant != 'with-pulse'
         run: |
-          apt-get install -yq --no-install-recommends python3 python3-websocket openssl
+          apt-get install -yq --no-install-recommends python3 openssl
           snapserver --version
           test -x /usr/share/snapserver/plug-ins/meta_music_assistant.py
           test -f /usr/share/snapserver/snapweb/index.html

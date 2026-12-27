@@ -2,7 +2,6 @@
 """Run a real Snapserver with meta_music_assistant.py against a fake Music Assistant.
 
 Usage: python3 test/music_assistant_integration_test.py /path/to/snapserver
-Requires websocket-client.
 """
 
 import base64

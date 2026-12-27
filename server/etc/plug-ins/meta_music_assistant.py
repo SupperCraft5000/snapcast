@@ -21,20 +21,22 @@
 # commands to Music Assistant. Used if Music Assistant plays on an external Snapserver,
 # see doc/player_setup.md#music-assistant
 #
-# Dependencies:
-# - websocket-client>=0.58
+# Only needs the Python standard library
 
+import base64
 import configparser
+import hashlib
 import json
 import logging
 import os
 import re
+import select
+import socket
+import ssl
 import sys
 import threading
 import time
 from urllib.parse import urlsplit
-
-import websocket
 
 __version__ = "@version@"
 __git_version__ = "@gitversion@"
@@ -172,6 +174,148 @@ def create_properties(queue, image_url):
     }
 
 
+class WebSocket:
+    """Minimal websocket client (RFC 6455) for text messages"""
+
+    CONNECT_TIMEOUT = 10
+    # Send a ping if nothing was received for this time, and wait this time for an answer [s]
+    PING_INTERVAL = 30
+    PING_TIMEOUT = 10
+    MAX_MESSAGE_SIZE = 64 * 1024 * 1024
+
+    TEXT, BINARY, CLOSE, PING, PONG = 0x1, 0x2, 0x8, 0x9, 0xA
+
+    def __init__(self, url, ca_file=None):
+        parts = urlsplit(url)
+        secure = parts.scheme == "wss"
+        self._buffer = b""
+        self._ping_sent = False
+        # Requests are sent by other threads than the receiving one, TLS connections can't do both at the same time
+        self._lock = threading.Lock()
+        self._send_lock = threading.Lock()
+        self._socket = socket.create_connection(
+            (parts.hostname, parts.port or (443 if secure else 80)), timeout=self.CONNECT_TIMEOUT)
+        try:
+            if secure:
+                # Certificates are always verified, a private CA must be configured
+                context = ssl.create_default_context(cafile=ca_file)
+                self._socket = context.wrap_socket(
+                    self._socket, server_hostname=parts.hostname)
+            self._handshake(parts)
+        except BaseException:
+            self._socket.close()
+            raise
+
+    def _handshake(self, parts):
+        key = base64.b64encode(os.urandom(16)).decode()
+        self._socket.sendall((f"GET {parts.path or '/'} HTTP/1.1\r\nHost: {parts.netloc.rpartition('@')[2]}\r\n"
+                              "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                              f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        self._socket.setblocking(False)
+        self._ping_sent = True  # no ping during the handshake
+        while b"\r\n\r\n" not in self._buffer:
+            if len(self._buffer) > 65536:
+                raise ConnectionError("Invalid handshake")
+            self._read()
+        response, self._buffer = self._buffer.split(b"\r\n\r\n", 1)
+        lines = response.decode("latin-1").split("\r\n")
+        if lines[0].split(" ")[1:2] != ["101"]:
+            raise ConnectionError(f'Handshake failed: "{lines[0]}"')
+        headers = {name.strip().lower(): value.strip()
+                   for name, _, value in (line.partition(":") for line in lines[1:])}
+        accept = base64.b64encode(hashlib.sha1(
+            (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        if headers.get("sec-websocket-accept") != accept:
+            raise ConnectionError("Handshake failed: not a websocket server")
+
+    def _read(self):
+        """Append received data to the buffer, checks if the connection is still alive"""
+        while True:
+            try:
+                with self._lock:
+                    data = self._socket.recv(65536)
+            except (ssl.SSLWantReadError, ssl.SSLWantWriteError, BlockingIOError):
+                timeout = self.PING_TIMEOUT if self._ping_sent else self.PING_INTERVAL
+                if not select.select([self._socket], [], [], timeout)[0]:
+                    if self._ping_sent:
+                        raise TimeoutError("No response") from None
+                    self._send_frame(self.PING, b"")
+                    self._ping_sent = True
+                continue
+            if not data:
+                raise ConnectionError("Connection lost")
+            self._ping_sent = False
+            self._buffer += data
+            return
+
+    def _take(self, size):
+        chunks = []
+        while size > len(self._buffer):
+            # Don't concatenate large messages again and again
+            size -= len(self._buffer)
+            chunks.append(self._buffer)
+            self._buffer = b""
+            self._read()
+        chunks.append(self._buffer[:size])
+        self._buffer = self._buffer[size:]
+        return b"".join(chunks)
+
+    def _send_frame(self, opcode, payload):
+        size = len(payload)
+        if size < 126:
+            header = bytes([0x80 | opcode, 0x80 | size])
+        elif size < 65536:
+            header = bytes([0x80 | opcode, 0x80 | 126]) + \
+                size.to_bytes(2, "big")
+        else:
+            header = bytes([0x80 | opcode, 0x80 | 127]) + \
+                size.to_bytes(8, "big")
+        mask = os.urandom(4)
+        data = header + mask + bytes(byte ^ mask[i % 4]
+                                     for i, byte in enumerate(payload))
+        with self._send_lock:
+            while data:
+                try:
+                    with self._lock:
+                        sent = self._socket.send(data)
+                    data = data[sent:]
+                except (ssl.SSLWantReadError, ssl.SSLWantWriteError, BlockingIOError):
+                    if not select.select([], [self._socket], [], self.PING_TIMEOUT)[1]:
+                        raise TimeoutError("Failed to send") from None
+
+    def send(self, text):
+        self._send_frame(self.TEXT, text.encode())
+
+    def receive(self):
+        """Returns the next message, None if the server closed the connection"""
+        message = b""
+        while True:
+            first, second = self._take(2)
+            opcode = first & 0x0F
+            size = second & 0x7F
+            if first & 0x70 or second & 0x80:
+                raise ConnectionError("Invalid frame")
+            if size == 126:
+                size = int.from_bytes(self._take(2), "big")
+            elif size == 127:
+                size = int.from_bytes(self._take(8), "big")
+            if len(message) + size > self.MAX_MESSAGE_SIZE:
+                raise ConnectionError("Message too large")
+            payload = self._take(size)
+            if opcode == self.CLOSE:
+                self._send_frame(self.CLOSE, payload[:2])
+                return None
+            if opcode == self.PING:
+                self._send_frame(self.PONG, payload)
+            elif opcode in (0, self.TEXT, self.BINARY):
+                message += payload
+                if first & 0x80:
+                    return message.decode()
+
+    def close(self):
+        self._socket.close()
+
+
 class MusicAssistant:
     """Connection to the websocket API of Music Assistant"""
 
@@ -179,8 +323,7 @@ class MusicAssistant:
         self._key = queue_key(stream)
         self._url = websocket_url(url)
         self._token = token
-        # Certificates are always verified, a private CA must be configured
-        self._sslopt = {"ca_certs": ca_file} if ca_file else None
+        self._ca_file = ca_file
         self._image_url = (image_url or default_image_url(url)).rstrip("/")
         self._lock = threading.RLock()
         self._callbacks = {}
@@ -198,10 +341,16 @@ class MusicAssistant:
             logger.info("This stream has no queue, nothing to do")
             return
         while True:
-            self._ws = websocket.WebSocketApp(
-                self._url, on_message=self.on_message, on_error=self.on_error, on_close=self.on_close)
-            self._ws.run_forever(
-                ping_interval=30, ping_timeout=10, sslopt=self._sslopt)
+            try:
+                self._ws = WebSocket(self._url, self._ca_file)
+                try:
+                    while (message := self._ws.receive()) is not None:
+                        self.on_message(message)
+                    logger.info("Connection closed")
+                finally:
+                    self._ws.close()
+            except (OSError, ValueError) as e:
+                logger.error(f"Connection error: {e}")
             self.reset()
             time.sleep(RETRY_INTERVAL)
 
@@ -242,13 +391,7 @@ class MusicAssistant:
 
     # Websocket events
 
-    def on_error(self, _, error):
-        logger.error(f"Connection error: {error}")
-
-    def on_close(self, *_):
-        logger.info("Connection closed")
-
-    def on_message(self, _, message):
+    def on_message(self, message):
         try:
             self.handle_message(json.loads(message))
         except Exception as e:

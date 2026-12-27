@@ -227,7 +227,7 @@ Although this _might_ be a quick and convenient way to set up an Airplay source 
 
 Setup for an external Snapserver:
 
- 1. Install the Python module `websocket-client` on the Snapserver, e.g. `sudo apt install python3-websocket`
+ 1. Python 3.8 or later must be installed on the Snapserver, additional modules are not required
  2. Create a long-lived access token in the user profile of Music Assistant.
  3. Create the file `/etc/snapserver-music-assistant.conf`:
 

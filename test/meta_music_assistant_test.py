@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Tests for meta_music_assistant.py, using a fake websocket."""
+"""Tests for meta_music_assistant.py, and its websocket client."""
 
+import base64
+import hashlib
 import importlib.util
 import json
 import os
 import pathlib
+import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
-import types
+import threading
 import unittest
 from unittest import mock
 
@@ -20,8 +25,7 @@ def load_script():
     spec = importlib.util.spec_from_file_location(
         'meta_music_assistant', SCRIPT)
     module = importlib.util.module_from_spec(spec)
-    with mock.patch.dict(sys.modules, {'websocket': types.SimpleNamespace()}):
-        spec.loader.exec_module(module)
+    spec.loader.exec_module(module)
     module.logger = mock.Mock()
     return module
 
@@ -58,12 +62,12 @@ class MusicAssistantTest(unittest.TestCase):
         return [json.loads(call.args[0]) for call in client._ws.send.call_args_list]
 
     def reply(self, client, result):
-        client.on_message(None, json.dumps(
+        client.on_message(json.dumps(
             {'message_id': self.requests(client)[-1]['message_id'], 'result': result}))
 
     def connected(self):
         client = self.connect()
-        client.on_message(None, json.dumps({'server_version': '2.11'}))
+        client.on_message(json.dumps({'server_version': '2.11'}))
         self.reply(client, {'authenticated': True})
         self.reply(client, [queue(), queue(queue_id='other')])
         return client
@@ -115,7 +119,7 @@ class MusicAssistantTest(unittest.TestCase):
 
     def test_internal_queue_id(self):
         client = self.connect('Music Assistant - mq0123456789abcdef')
-        client.on_message(None, json.dumps({'server_version': '2.12'}))
+        client.on_message(json.dumps({'server_version': '2.12'}))
         self.reply(client, {'authenticated': True})
         self.assertEqual(self.requests(client)[-1]['args'],
                          {'queue_id': 'mq_0123456789abcdef'})
@@ -130,7 +134,7 @@ class MusicAssistantTest(unittest.TestCase):
         self.sent.clear()
 
         def event(name, data, object_id='ma_kitchen-1'):
-            client.on_message(None, json.dumps(
+            client.on_message(json.dumps(
                 {'event': name, 'object_id': object_id, 'data': data}))
         event('queue_updated', queue(state='paused'), 'other')
         event('queue_time_updated', 13)
@@ -194,29 +198,141 @@ class MusicAssistantTest(unittest.TestCase):
         self.assertIn('error', self.sent[-1])
 
     def test_ca_file(self):
-        def sslopt(**kwargs):
+        def ca_file(**kwargs):
             client = self.script.MusicAssistant(
                 'Music Assistant - x', 'https://ma:8095', 'secret', **kwargs)
-            app = mock.Mock()
-            app.run_forever.side_effect = KeyboardInterrupt
-            self.script.websocket.WebSocketApp = mock.Mock(return_value=app)
-            self.assertRaises(KeyboardInterrupt, client.run)
-            return app.run_forever.call_args.kwargs['sslopt']
-        self.assertIsNone(sslopt())
-        self.assertEqual(sslopt(ca_file='/ca.crt'), {'ca_certs': '/ca.crt'})
+            with mock.patch.object(self.script, 'WebSocket', side_effect=KeyboardInterrupt) as websocket:
+                self.assertRaises(KeyboardInterrupt, client.run)
+            return websocket.call_args.args
+        self.assertEqual(ca_file(), ('wss://ma:8095/ws', None))
+        self.assertEqual(ca_file(ca_file='/ca.crt'),
+                         ('wss://ma:8095/ws', '/ca.crt'))
 
     def test_config_error_does_not_leak_the_token(self):
         with tempfile.TemporaryDirectory() as directory:
-            (pathlib.Path(directory) / 'websocket.py').touch()
             config = pathlib.Path(directory) / 'ma.conf'
             config.write_text('token = secret\n', encoding='utf-8')
-            env = dict(os.environ, PYTHONPATH=directory,
-                       SNAPCAST_MUSIC_ASSISTANT_CONFIG=str(config))
+            env = dict(os.environ, SNAPCAST_MUSIC_ASSISTANT_CONFIG=str(config))
             result = subprocess.run([sys.executable, str(SCRIPT), '--stream=x'], env=env,
                                     stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 1)
         self.assertIn('Failed to read', result.stderr)
         self.assertNotIn('secret', result.stderr + result.stdout)
+
+
+class WebSocketTest(unittest.TestCase):
+    def setUp(self):
+        self.script = load_script()
+
+    def serve(self, handler, scheme='ws', context=None, ca_file=None, accept=None):
+        """Connect to a server that calls handler(stream) after the handshake"""
+        listener = socket.create_server(('127.0.0.1', 0))
+        self.addCleanup(listener.close)
+
+        def run():
+            connection, _ = listener.accept()
+            try:
+                if context:
+                    connection = context.wrap_socket(
+                        connection, server_side=True)
+                with connection, connection.makefile('rwb') as stream:
+                    key = b''
+                    while (line := stream.readline().strip()):
+                        if line.startswith(b'Sec-WebSocket-Key: '):
+                            key = line.split(b': ')[1]
+                    digest = hashlib.sha1(
+                        key + b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest()
+                    # The first message arrives together with the handshake
+                    stream.write(b'HTTP/1.1 101 Switching Protocols\r\nsec-websocket-accept: ' +
+                                 (accept or base64.b64encode(digest)) + b'\r\n\r\n')
+                    handler(stream)
+                    stream.flush()
+            except OSError:
+                pass
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        client = self.script.WebSocket(
+            f'{scheme}://127.0.0.1:{listener.getsockname()[1]}/ws', ca_file)
+        self.addCleanup(client.close)
+        return client
+
+    @staticmethod
+    def read_frame(stream):
+        first, second = stream.read(2)
+        size = second & 0x7f
+        assert second & 0x80, 'Frames of the client must be masked'
+        if size >= 126:
+            size = int.from_bytes(stream.read(2 if size == 126 else 8), 'big')
+        mask = stream.read(4)
+        return first, bytes(byte ^ mask[i % 4] for i, byte in enumerate(stream.read(size)))
+
+    def exchange(self, **kwargs):
+        received = []
+
+        def handler(stream):
+            stream.write(b'\x81\x05hello')
+            # fragmented message, interrupted by a ping
+            stream.write(b'\x01\x02ab\x89\x01p\x80\x02cd')
+            stream.write(b'\x81\x7e' + (300).to_bytes(2, 'big') + b'x' * 300)
+            stream.write(
+                b'\x81\x7f' + (200000).to_bytes(8, 'big') + b'y' * 200000)
+            stream.flush()
+            received.extend(self.read_frame(stream) for _ in range(3))
+            stream.write(b'\x88\x02\x03\xe8')
+            stream.flush()
+            received.append(self.read_frame(stream))
+        client = self.serve(handler, **kwargs)
+        self.assertEqual(client.receive(), 'hello')
+        self.assertEqual(client.receive(), 'abcd')
+        self.assertEqual(client.receive(), 'x' * 300)
+        self.assertEqual(client.receive(), 'y' * 200000)
+        client.send('\u00e4')
+        client.send('z' * 70000)
+        self.assertIsNone(client.receive())
+        self.doCleanups()
+        self.assertEqual(received, [(0x8a, b'p'), (0x81, '\u00e4'.encode()),
+                                    (0x81, b'z' * 70000), (0x88, b'\x03\xe8')])
+
+    def test_messages(self):
+        self.exchange()
+
+    @unittest.skipUnless(shutil.which('openssl'), 'requires openssl')
+    def test_tls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cert, key = (str(pathlib.Path(directory) / name)
+                         for name in ('server.crt', 'server.key'))
+            subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=test',
+                            '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', key, '-out', cert],
+                           check=True, capture_output=True, timeout=60)
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(cert, key)
+            self.exchange(scheme='wss', context=context, ca_file=cert)
+            # An unknown certificate must be rejected
+            with self.assertRaises(ssl.SSLCertVerificationError):
+                self.serve(lambda _: None, scheme='wss', context=context)
+
+    def test_wrong_server(self):
+        with self.assertRaises(ConnectionError):
+            self.serve(lambda _: None, accept=b'wrong')
+
+    def test_connection_lost(self):
+        client = self.serve(lambda stream: stream.write(b'\x81\x05he'))
+        self.assertRaises(ConnectionError, client.receive)
+
+    def test_dead_connection(self):
+        frames = []
+        done = threading.Event()
+
+        def handler(stream):
+            stream.flush()
+            frames.append(self.read_frame(stream))
+            done.wait(5)
+        with mock.patch.multiple(self.script.WebSocket, PING_INTERVAL=0.2, PING_TIMEOUT=0.5):
+            client = self.serve(handler)
+            self.assertRaises(TimeoutError, client.receive)
+        done.set()
+        self.assertEqual(frames, [(0x89, b'')])
 
 
 if __name__ == '__main__':
