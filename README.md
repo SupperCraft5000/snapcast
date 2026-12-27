@@ -39,7 +39,7 @@ Spotify, AirPlay or a line-in. You can use several sources at once and group the
 
 ## Changes in this fork
 
-Based on the `develop` branch of Snapcast (2 December 2026). The server changes have not been tested on a running system yet.
+Based on the `develop` branch of Snapcast (2 December 2026). The changes have not been tested on a running system yet.
 
 | Problem | Fix | Issue |
 |---|---|---|
@@ -48,6 +48,15 @@ Based on the `develop` branch of Snapcast (2 December 2026). The server changes 
 | `tcp://[::1]:1704` is not understood | IPv6 addresses in square brackets are supported | [#1472](https://github.com/snapcast/snapcast/issues/1472) |
 | A TCP stream cannot listen on `[::]` | Same fix, e.g. `tcp://[::]:4953?name=test&mode=server` | [#1198](https://github.com/snapcast/snapcast/issues/1198) |
 | The Windows client crashes when connected via IPv6 | The MAC address is also found for IPv6 | [#1581](https://github.com/snapcast/snapcast/issues/1581) |
+| A client that reconnects after a crash ignores volume and stream changes | Changes are sent to every connection of the client, dead ones are dropped after about 20 s | [#1575](https://github.com/snapcast/snapcast/issues/1575), [PR 1576](https://github.com/snapcast/snapcast/pull/1576) by @CarlosDerSeher |
+| The client hangs on exit or stream change with PipeWire | The PipeWire loop is stopped explicitly | [#1516](https://github.com/snapcast/snapcast/issues/1516) |
+| 24 bit streams are played wrong with PipeWire | The correct format is announced | [PR 1550](https://github.com/snapcast/snapcast/pull/1550) by @dschrempf |
+| AirPlay is only noise with Shairport Sync 5 | `sampleformat` can be set for AirPlay sources | [#1545](https://github.com/snapcast/snapcast/issues/1545) |
+| TCP client sources need an IP address | Host names work, too | [#1119](https://github.com/snapcast/snapcast/issues/1119), [#1052](https://github.com/snapcast/snapcast/issues/1052) |
+| Ended `process` sources stay as zombies | They are cleaned up, and killed if they don't exit | [#1547](https://github.com/snapcast/snapcast/issues/1547), [PR 1548](https://github.com/snapcast/snapcast/pull/1548) by @ettom |
+| librespot always logs verbosely | `params=--quiet` works | [#1292](https://github.com/snapcast/snapcast/issues/1292) |
+| Password checks leak timing information | Constant-time comparison | [#1469](https://github.com/snapcast/snapcast/issues/1469), [PR 1573](https://github.com/snapcast/snapcast/pull/1573) by @olorin |
+| The service doesn't start after switching from the Debian package | The package corrects the owner of the data directory | [#1253](https://github.com/snapcast/snapcast/issues/1253) |
 
 | Power cut | Slow disk | IPv6 |
 |---|---|---|

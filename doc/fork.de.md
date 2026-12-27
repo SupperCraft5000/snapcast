@@ -3,7 +3,7 @@
 [English](../README.md#changes-in-this-fork)
 
 Inoffizieller Fork von [snapcast/snapcast](https://github.com/snapcast/snapcast) mit zusätzlichen Fehlerbehebungen, Stand `develop` vom 2. Dezember 2026.
-Die Änderungen am Server wurden noch nicht im laufenden Betrieb getestet.
+Die Änderungen wurden noch nicht im laufenden Betrieb getestet.
 
 ![Snapcast](img/hero.jpg)
 
@@ -14,6 +14,15 @@ Die Änderungen am Server wurden noch nicht im laufenden Betrieb getestet.
 | `tcp://[::1]:1704` wird nicht verstanden | IPv6-Adressen in eckigen Klammern werden unterstützt | [#1472](https://github.com/snapcast/snapcast/issues/1472) |
 | Ein TCP-Stream kann nicht auf `[::]` lauschen | Gleiche Korrektur, z. B. `tcp://[::]:4953?name=test&mode=server` | [#1198](https://github.com/snapcast/snapcast/issues/1198) |
 | Der Windows-Client stürzt bei Verbindung über IPv6 ab | Die MAC-Adresse wird auch bei IPv6 gefunden | [#1581](https://github.com/snapcast/snapcast/issues/1581) |
+| Ein Client, der sich nach einem Absturz neu verbindet, ignoriert Lautstärke und Stream-Wechsel | Änderungen gehen an alle Verbindungen des Clients, tote werden nach etwa 20 s getrennt | [#1575](https://github.com/snapcast/snapcast/issues/1575), [PR 1576](https://github.com/snapcast/snapcast/pull/1576) von @CarlosDerSeher |
+| Der Client hängt mit PipeWire beim Beenden oder Stream-Wechsel | Die PipeWire-Schleife wird ausdrücklich beendet | [#1516](https://github.com/snapcast/snapcast/issues/1516) |
+| 24-Bit-Streams werden mit PipeWire falsch abgespielt | Das richtige Format wird gemeldet | [PR 1550](https://github.com/snapcast/snapcast/pull/1550) von @dschrempf |
+| AirPlay rauscht nur mit Shairport Sync 5 | `sampleformat` lässt sich für AirPlay-Quellen einstellen | [#1545](https://github.com/snapcast/snapcast/issues/1545) |
+| TCP-Quellen im Client-Modus brauchen eine IP-Adresse | Hostnamen gehen auch | [#1119](https://github.com/snapcast/snapcast/issues/1119), [#1052](https://github.com/snapcast/snapcast/issues/1052) |
+| Beendete `process`-Quellen bleiben als Zombies zurück | Sie werden aufgeräumt und notfalls hart beendet | [#1547](https://github.com/snapcast/snapcast/issues/1547), [PR 1548](https://github.com/snapcast/snapcast/pull/1548) von @ettom |
+| librespot protokolliert immer ausführlich | `params=--quiet` wirkt | [#1292](https://github.com/snapcast/snapcast/issues/1292) |
+| Die Passwortprüfung verrät Zeitinformationen | Vergleich mit konstanter Laufzeit | [#1469](https://github.com/snapcast/snapcast/issues/1469), [PR 1573](https://github.com/snapcast/snapcast/pull/1573) von @olorin |
+| Der Dienst startet nach dem Wechsel vom Debian-Paket nicht | Das Paket korrigiert den Besitzer des Datenordners | [#1253](https://github.com/snapcast/snapcast/issues/1253) |
 
 Fertige Pakete dieses Forks gibt es nicht, er muss [selbst gebaut](build.md) werden.
 Probleme mit dieser Version bitte nicht beim Originalprojekt melden.

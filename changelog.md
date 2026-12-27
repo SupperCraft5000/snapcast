@@ -11,6 +11,15 @@
 - Client: Fix crash on Windows when connected via IPv6 (Issue #1581)
 - Server: Save `server.json` atomically to not lose settings on power loss (Issue #1569)
 - Server: Don't block audio and time sync while saving `server.json` (Issue #1570)
+- Server: Send per-client changes to every session of the client (Issue #1575, PR #1576)
+- Server: Reap child processes to prevent zombies (Issue #1547, PR #1548)
+- Server: Use timing-safe comparison for passwords (Issue #1469, PR #1573)
+- Server: Make the sample format of airplay streams configurable (Issue #1545)
+- Server: Don't start librespot with `--verbose` if `--quiet` is set (Issue #1292)
+- Server: Support host names for TCP client streams (Issue #1119, #1052)
+- Client: Fix 24 bit playback with PipeWire (PR #1550)
+- Client: Fix hang when stopping the PipeWire player (Issue #1516)
+- Debian: Fix owner of the data directory when switching packages (Issue #1253)
 
 ### General
 
