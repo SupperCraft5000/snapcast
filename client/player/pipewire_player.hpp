@@ -32,6 +32,7 @@
 #include <chrono>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <optional>
 
 namespace player
@@ -70,6 +71,9 @@ private:
 
     void worker() override;
     bool needsThread() const override;
+
+    /// protects pw_main_loop_ from being replaced by the worker while stop() quits it
+    std::mutex loop_mutex_;
 
     // PipeWire structures
     struct pw_main_loop* pw_main_loop_;

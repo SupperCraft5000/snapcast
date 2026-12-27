@@ -219,6 +219,10 @@ void PipeWirePlayer::worker()
             // sleep and run the main loop again
             LOG(INFO, LOG_TAG) << "Still active, sleeping before running the main loop again\n";
             this_thread::sleep_for(100ms);
+            std::lock_guard<std::mutex> lock(loop_mutex_);
+            if (!active_)
+                break;
+
             try
             {
                 uninitPipewire();
@@ -258,7 +262,16 @@ void PipeWirePlayer::start()
 void PipeWirePlayer::stop()
 {
     LOG(INFO, LOG_TAG) << "Stop\n";
-    Player::stop();
+    {
+        // Quit the main loop explicitly: onProcess is not called anymore if PipeWire doesn't process the stream,
+        // e.g. because it was restarted, and joining the thread would block forever
+        std::lock_guard<std::mutex> lock(loop_mutex_);
+        active_ = false;
+        if (pw_main_loop_ != nullptr)
+            pw_main_loop_quit(pw_main_loop_);
+    }
+    if (playerThread_.joinable())
+        playerThread_.join();
     uninitPipewire();
 }
 
