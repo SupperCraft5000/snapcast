@@ -43,6 +43,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <regex>
 #include <stdexcept>
@@ -85,6 +86,34 @@ TEST_CASE("A saved client name overrides the default until cleared")
     restored.name.clear();
     REQUIRE(restored.toJson()["name"] == "Kitchen");
     REQUIRE(restored.toJson(true)["name"] == "");
+}
+
+TEST_CASE("Relative volume changes are limited")
+{
+    Volume volume(74);
+    volume.change(-5);
+    REQUIRE(volume.percent == 69);
+    volume.change(40);
+    REQUIRE(volume.percent == 100);
+    volume.change(std::numeric_limits<int64_t>::min());
+    REQUIRE(volume.percent == 0);
+    volume.change(std::numeric_limits<int64_t>::max());
+    REQUIRE(volume.percent == 100);
+}
+
+TEST_CASE("Initial volume in the hello message")
+{
+    msg::Hello hello;
+    hello.msg = {{"MAC", "00:11:22:33:44:55"}};
+    REQUIRE(!hello.getInitialVolume().has_value());
+    hello.setInitialVolume(30);
+    REQUIRE(hello.getInitialVolume() == 30);
+    hello.msg["InitialVolume"] = -1;
+    REQUIRE(hello.getInitialVolume() == 0);
+    hello.msg["InitialVolume"] = 1000;
+    REQUIRE(hello.getInitialVolume() == 100);
+    hello.msg["InitialVolume"] = "30";
+    REQUIRE(!hello.getInitialVolume().has_value());
 }
 
 TEST_CASE("String utils")

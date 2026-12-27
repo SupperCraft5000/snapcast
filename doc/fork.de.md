@@ -29,5 +29,16 @@ Die Änderungen wurden noch nicht im laufenden Betrieb getestet.
 | Eine TCP-Quelle ist blockiert, wenn der Sender verschwindet | Die neueste Verbindung ersetzt die vorherige, tote werden erkannt | [#1480](https://github.com/snapcast/snapcast/issues/1480), [#1553](https://github.com/snapcast/snapcast/issues/1553), [PR 1481](https://github.com/snapcast/snapcast/pull/1481) von @NaturalDevCR |
 | Pausierte PipeWire-Quellen gelten weiter als laufend | Sie werden auf inaktiv gesetzt | [PR 1537](https://github.com/snapcast/snapcast/pull/1537) von @CirrusNeptune |
 
+## Neue Funktionen
+
+| Funktion | So geht es | Issue |
+|---|---|---|
+| Namen eines Clients beim Start festlegen | `snapclient --hostID Kueche`, ein in der App vergebener Name hat Vorrang | [#1283](https://github.com/snapcast/snapcast/issues/1283), [PR 1579](https://github.com/snapcast/snapcast/pull/1579) von @NaturalDevCR |
+| Startlautstärke je Client | `snapclient --initial-volume 30`, gilt, wenn der Server den Client noch nicht kennt | [#1288](https://github.com/snapcast/snapcast/issues/1288) |
+| Lautstärke schrittweise ändern | `"volume":{"delta":-5}` in [`Client.SetVolume`](json_rpc_api/control.md#clientsetvolume) | [#626](https://github.com/snapcast/snapcast/issues/626) |
+| Position und Titellänge bei AirPlay | Automatisch | [PR 1557](https://github.com/snapcast/snapcast/pull/1557) von @olekristensen |
+| MPD: Partition auswählen | `meta_mpd.py --partition=<Name>` | [#1522](https://github.com/snapcast/snapcast/issues/1522), [PR 1525](https://github.com/snapcast/snapcast/pull/1525) von @davidgrillwatson |
+| MPD: Cover aus der eigenen Musiksammlung | Automatisch, im Internet wird nur gesucht, wenn keins vorhanden ist | [#1529](https://github.com/snapcast/snapcast/issues/1529) |
+
 Fertige Pakete dieses Forks gibt es nicht, er muss [selbst gebaut](build.md) werden.
 Probleme mit dieser Version bitte nicht beim Originalprojekt melden.

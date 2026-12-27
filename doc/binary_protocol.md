@@ -152,6 +152,8 @@ The field `Auth` is optional and only used if authentication and authorization i
 
 When the optional boolean `IDIsExplicit` is `true`, the client supplied `ID` explicitly. The server uses it as the default display name, without the instance suffix used in the client ID.
 
+The optional field `InitialVolume` (0..100) is the volume that is assigned to the client if it is not yet known to the server. It takes precedence over the server's `initial_volume` setting.
+
 ### Client Info
 
 | Field   | Type   | Description                                              |

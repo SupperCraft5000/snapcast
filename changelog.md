@@ -4,6 +4,13 @@
 
 ### Features
 
+- Client: Use an explicitly configured `--hostID` as default display name (Issue #1283, #1578, PR #1579)
+- Client: Add option `--initial-volume` for clients that are not yet known to the server (Issue #1288)
+- Server: Support relative volume changes with `delta` in `Client.SetVolume` (Issue #626)
+- Server: Show track position and duration of airplay streams (PR #1557)
+- Server: `meta_mpd.py`: add option `--partition` (Issue #1522, PR #1525)
+- Server: `meta_mpd.py`: prefer album art from MPD (Issue #1529)
+
 ### Bugfixes
 
 - Fix crash when removing the last stream (Issue #1559, PR #1560)
@@ -25,6 +32,8 @@
 - Server: Fix recovery of TCP sources, the newest connection replaces the previous one (Issue #1480, #1553, PR #1481)
 - Server: Set PipeWire streams to idle when paused (PR #1537)
 - Debian: Fix owner of the data directory when switching packages (Issue #1253)
+- Server: Don't send a second, empty response to HTTP control requests
+- Server: Fix memory leak when the cover image changes
 
 ### General
 
@@ -44,6 +53,8 @@
 - @malkstar
 - @mirko
 - @NaturalDevCR
+- @davidgrillwatson
+- @olekristensen
 
 _Johannes Pohl <snapcast@badaix.de>  Thu 31 Dec 2026 00:13:37 +0200_
 

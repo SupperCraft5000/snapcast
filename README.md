@@ -63,6 +63,17 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes have no
 | A TCP source is blocked if the sender disappears | The newest connection replaces the previous one, dead ones are detected | [#1480](https://github.com/snapcast/snapcast/issues/1480), [#1553](https://github.com/snapcast/snapcast/issues/1553), [PR 1481](https://github.com/snapcast/snapcast/pull/1481) by @NaturalDevCR |
 | Paused PipeWire sources are still shown as playing | They are set to idle | [PR 1537](https://github.com/snapcast/snapcast/pull/1537) by @CirrusNeptune |
 
+**New features**
+
+| Feature | How to use it | Issue |
+|---|---|---|
+| Name a client when starting it | `snapclient --hostID Kitchen`, a name set in the app takes precedence | [#1283](https://github.com/snapcast/snapcast/issues/1283), [PR 1579](https://github.com/snapcast/snapcast/pull/1579) by @NaturalDevCR |
+| Initial volume per client | `snapclient --initial-volume 30`, used if the server doesn't know the client yet | [#1288](https://github.com/snapcast/snapcast/issues/1288) |
+| Change the volume in steps | `"volume":{"delta":-5}` in [`Client.SetVolume`](doc/json_rpc_api/control.md#clientsetvolume) | [#626](https://github.com/snapcast/snapcast/issues/626) |
+| Track position and duration for AirPlay | Works automatically | [PR 1557](https://github.com/snapcast/snapcast/pull/1557) by @olekristensen |
+| MPD: select a partition | `meta_mpd.py --partition=<name>` | [#1522](https://github.com/snapcast/snapcast/issues/1522), [PR 1525](https://github.com/snapcast/snapcast/pull/1525) by @davidgrillwatson |
+| MPD: covers from your own music collection | Works automatically, the internet is only searched if there is none | [#1529](https://github.com/snapcast/snapcast/issues/1529) |
+
 | Power cut | Slow disk | IPv6 |
 |---|---|---|
 | ![Settings survive a power cut](doc/img/power.jpg) | ![Saving no longer stops the music](doc/img/disk.jpg) | ![Ready for IPv6](doc/img/ipv6.jpg) |

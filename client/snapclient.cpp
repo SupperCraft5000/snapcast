@@ -179,6 +179,8 @@ int main(int argc, char** argv)
         op.add<Value<size_t>>("i", "instance", "Instance id when running multiple instances on the same host", 1, &settings.instance);
         op.add<Value<string>>("", "hostID", "Unique host id (defaults to MAC address). An explicit value is also the default display name", "",
                               &settings.host_id);
+        auto initial_volume_opt = op.add<Value<int>>(
+            "", "initial-volume", "Volume [percent] to use if this client is not yet known to the server (defaults to the server's setting)");
         op.add<Value<std::filesystem::path>>("", "cert", "Client certificate file (PEM format)", settings.server.certificate, &settings.server.certificate);
         op.add<Value<std::filesystem::path>>("", "cert-key", "Client private key file (PEM format)", settings.server.certificate_key,
                                              &settings.server.certificate_key);
@@ -401,6 +403,13 @@ int main(int argc, char** argv)
                 auth.param = base64_encode(settings.server.uri.user + ":" + settings.server.uri.password);
                 settings.server.auth = auth;
             }
+        }
+
+        if (initial_volume_opt->is_set())
+        {
+            if ((initial_volume_opt->value() < 0) || (initial_volume_opt->value() > 100))
+                throw SnapException("initial-volume must be in the range 0..100");
+            settings.initial_volume = static_cast<uint16_t>(initial_volume_opt->value());
         }
 
         if (server_cert_opt->is_set())
