@@ -100,9 +100,9 @@ TEST_CASE("Relative volume changes are limited")
     REQUIRE(volume.percent == 69);
     volume.change(40);
     REQUIRE(volume.percent == 100);
-    volume.change(std::numeric_limits<int64_t>::min());
+    volume.change((std::numeric_limits<int64_t>::min)());
     REQUIRE(volume.percent == 0);
-    volume.change(std::numeric_limits<int64_t>::max());
+    volume.change((std::numeric_limits<int64_t>::max)());
     REQUIRE(volume.percent == 100);
 }
 
