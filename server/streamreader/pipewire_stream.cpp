@@ -97,13 +97,13 @@ void PipeWireStream::on_process(void* userdata)
     stream->processAudio();
 }
 
-int PipeWireStream::on_paused([[maybe_unused]] struct spa_loop *loop,
-                              [[maybe_unused]] bool async,
-                              [[maybe_unused]] uint32_t seq,
-                              [[maybe_unused]] const void *data,
-                              [[maybe_unused]] size_t size,
-                              void *user_data)
+int PipeWireStream::on_paused(struct spa_loop* loop, bool async, uint32_t seq, const void* data, size_t size, void* user_data)
 {
+    std::ignore = loop;
+    std::ignore = async;
+    std::ignore = seq;
+    std::ignore = data;
+    std::ignore = size;
     auto* stream = static_cast<PipeWireStream*>(user_data);
     stream->paused();
     return 0;
@@ -133,10 +133,15 @@ void PipeWireStream::on_state_changed(void* userdata, enum pw_stream_state old, 
             LOG(INFO, LOG_TAG) << "Stream is now streaming\n";
             break;
         case PW_STREAM_STATE_PAUSED:
+            LOG(INFO, LOG_TAG) << "Stream paused\n";
+#if PW_CHECK_VERSION(1, 2, 0)
             // Handle paused state on the same thread as processAudio()
-            if (stream->pw_stream_)
-                pw_loop_invoke(pw_stream_get_data_loop(stream->pw_stream_),
-                    on_paused, 0, NULL, 0, false, stream);
+            if (stream->pw_stream_ != nullptr)
+                pw_loop_invoke(pw_stream_get_data_loop(stream->pw_stream_), on_paused, 0, nullptr, 0, false, stream);
+#else
+            // The data loop is not accessible, but processAudio() is not called while the stream is paused
+            stream->paused();
+#endif
             break;
         default:
             break;
