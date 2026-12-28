@@ -1,6 +1,5 @@
 # Builds the packages of this fork on GitHub's own runners. Only Debian 13 by default,
 # all supported systems if "release" is set (or on the branch "ci/release-packages").
-# "package.yml" of the original project needs a self-hosted Raspberry Pi and creates a release.
 name: Debian package
 
 on:

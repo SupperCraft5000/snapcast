@@ -4,7 +4,7 @@
 
 **The same music in every room, perfectly in sync.**
 
-[![CI](https://github.com/snapcast/snapcast/actions/workflows/ci.yml/badge.svg)](https://github.com/snapcast/snapcast/actions/workflows/ci.yml)
+[![Tests](https://github.com/SupperCraft5000/snapcast/actions/workflows/test.yml/badge.svg?branch=develop)](https://github.com/SupperCraft5000/snapcast/actions/workflows/test.yml)
 [![Github Releases](https://img.shields.io/github/release/snapcast/snapcast.svg)](https://github.com/snapcast/snapcast/releases)
 [![GitHub Downloads](https://img.shields.io/github/downloads/snapcast/snapcast/total)](https://github.com/snapcast/snapcast/releases)
 [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://www.paypal.me/badaix)
