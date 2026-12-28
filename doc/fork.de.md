@@ -14,6 +14,7 @@ Sie laufen auf einem Server mit Debian 13 und Music Assistant, die meisten ander
 | `tcp://[::1]:1704` wird nicht verstanden | IPv6-Adressen in eckigen Klammern werden unterstützt | [#1472](https://github.com/snapcast/snapcast/issues/1472) |
 | Ein TCP-Stream kann nicht auf `[::]` lauschen | Gleiche Korrektur, z. B. `tcp://[::]:4953?name=test&mode=server` | [#1198](https://github.com/snapcast/snapcast/issues/1198) |
 | Der Windows-Client stürzt bei Verbindung über IPv6 ab | Die MAC-Adresse wird auch bei IPv6 gefunden | [#1581](https://github.com/snapcast/snapcast/issues/1581) |
+| Der Windows-Client beendet sich, wenn das Audiogerät verschwindet, z. B. im Standby oder beim Abschalten des Bildschirms | Das Audiogerät wird neu geöffnet | [#856](https://github.com/snapcast/snapcast/issues/856) |
 | Ein Client, der sich nach einem Absturz neu verbindet, ignoriert Lautstärke und Stream-Wechsel | Änderungen gehen an alle Verbindungen des Clients, tote werden nach etwa 20 s getrennt | [#1575](https://github.com/snapcast/snapcast/issues/1575), [PR 1576](https://github.com/snapcast/snapcast/pull/1576) von @CarlosDerSeher |
 | Der Client hängt mit PipeWire beim Beenden oder Stream-Wechsel | Die PipeWire-Schleife wird ausdrücklich beendet | [#1516](https://github.com/snapcast/snapcast/issues/1516) |
 | 24-Bit-Streams werden mit PipeWire falsch abgespielt | Das richtige Format wird gemeldet | [PR 1550](https://github.com/snapcast/snapcast/pull/1550) von @dschrempf |
