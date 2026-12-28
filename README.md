@@ -77,7 +77,7 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes run on 
 |---|---|---|
 | ![Settings survive a power cut](doc/img/power.jpg) | ![Saving no longer stops the music](doc/img/disk.jpg) | ![Ready for IPv6](doc/img/ipv6.jpg) |
 
-Packages for Debian 13 (amd64 and arm64) are on the [release page of this fork](https://github.com/SupperCraft5000/snapcast/releases), for other systems [build it from source](#build-from-source).
+Packages for Debian 13, Debian 12 and Ubuntu 24.04 (amd64 and arm64) and the client for Windows (amd64) are on the [release page of this fork](https://github.com/SupperCraft5000/snapcast/releases), for other systems [build it from source](#build-from-source).
 
 ### Contributors
 
