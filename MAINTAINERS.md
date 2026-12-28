@@ -67,6 +67,14 @@ If code, ideas or reports of other people are used, this has to be visible, also
 - Check that the license of the code is compatible with the [GPL-3.0](LICENSE) and keep existing copyright notices.
 - Add the person and the link to the contributors in the [README](README.md) and in [doc/fork.de.md](doc/fork.de.md), and the number of the issue or pull request to the [changelog](changelog.md).
 
+## Changes of the web interface
+
+The web interface is developed in its own repository: [SupperCraft5000/snapweb](https://github.com/SupperCraft5000/snapweb), branch `eigener-release`. If a function of the server needs a change in the web interface:
+
+1. Make the change there with its own pull request, not in this repository, and link both pull requests to each other.
+2. The packages contain a fixed version of the web interface. After the change is merged there, enter the new commit as `SNAPWEB_COMMIT` in [debian.yml](.github/workflows/debian.yml), otherwise the packages don't contain it.
+3. Server and web interface can have different versions. The old web interface has to keep working with the new server, and the other way round.
+
 ## Reporting a vulnerability
 
 Please don't open a public issue, see [SECURITY.md](SECURITY.md).

@@ -62,6 +62,14 @@ Wenn Code, Ideen oder Meldungen anderer einfließen, muss das sichtbar sein, auc
 - Prüfen, ob die Lizenz des Codes zur [GPL-3.0](../LICENSE) passt, und vorhandene Copyright-Hinweise erhalten.
 - Person und Link bei den Mitwirkenden in der [README](../README.md) und in [fork.de.md](fork.de.md) ergänzen, die Nummer von Issue oder Pull Request im [Changelog](../changelog.md).
 
+## Änderungen an der Weboberfläche
+
+Die Weboberfläche wird in einem eigenen Repository entwickelt: [SupperCraft5000/snapweb](https://github.com/SupperCraft5000/snapweb), Zweig `eigener-release`. Wenn eine Funktion des Servers eine Änderung an der Weboberfläche braucht:
+
+1. Die Änderung dort mit einem eigenen Pull Request machen, nicht in diesem Repository, und beide Pull Requests gegenseitig verlinken.
+2. Die Pakete enthalten eine feste Version der Weboberfläche. Nach dem Zusammenführen dort den neuen Commit als `SNAPWEB_COMMIT` in [debian.yml](../.github/workflows/debian.yml) eintragen, sonst fehlt die Änderung in den Paketen.
+3. Server und Weboberfläche können verschiedene Versionen haben. Die alte Oberfläche muss mit dem neuen Server weiter funktionieren und umgekehrt.
+
 ## Sicherheitslücke melden
 
 Bitte kein öffentliches Issue öffnen, siehe [SECURITY.md](../SECURITY.md) (englisch).
