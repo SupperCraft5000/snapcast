@@ -82,25 +82,26 @@ void OggEncoder::encode(const msg::PcmChunk& chunk)
     float** buffer = vorbis_analysis_buffer(&vd_, frames);
 
     /* uninterleave samples */
-    for (size_t channel = 0; channel < sampleFormat_.channels(); ++channel)
+    const size_t channels = sampleFormat_.channels();
+    for (size_t channel = 0; channel < channels; ++channel)
     {
         if (sampleFormat_.sampleSize() == 1)
         {
             const auto* chunkBuffer = reinterpret_cast<int8_t*>(chunk.payload);
             for (int i = 0; i < frames; i++)
-                buffer[channel][i] = chunkBuffer[sampleFormat_.channels() * i + channel] / 128.f;
+                buffer[channel][i] = chunkBuffer[channels * i + channel] / 128.f;
         }
         else if (sampleFormat_.sampleSize() == 2)
         {
             const auto* chunkBuffer = reinterpret_cast<int16_t*>(chunk.payload);
             for (int i = 0; i < frames; i++)
-                buffer[channel][i] = chunkBuffer[sampleFormat_.channels() * i + channel] / 32768.f;
+                buffer[channel][i] = chunkBuffer[channels * i + channel] / 32768.f;
         }
         else if (sampleFormat_.sampleSize() == 4)
         {
             const auto* chunkBuffer = reinterpret_cast<int32_t*>(chunk.payload);
             for (int i = 0; i < frames; i++)
-                buffer[channel][i] = chunkBuffer[sampleFormat_.channels() * i + channel] / 2147483648.f;
+                buffer[channel][i] = chunkBuffer[channels * i + channel] / 2147483648.f;
         }
     }
 

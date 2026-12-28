@@ -142,7 +142,7 @@ bool Stream::waitForChunk(const std::chrono::milliseconds& timeout) const
 
 void Stream::getSilentPlayerChunk(void* outputBuffer, uint32_t frames) const
 {
-    memset(outputBuffer, 0, frames * format_.frameSize());
+    memset(outputBuffer, 0, static_cast<size_t>(frames) * format_.frameSize());
 }
 
 
@@ -155,7 +155,7 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
     uint32_t read = 0;
     while (read < frames)
     {
-        read += chunk_->readFrames(static_cast<char*>(outputBuffer) + read * format_.frameSize(), frames - read);
+        read += chunk_->readFrames(static_cast<char*>(outputBuffer) + static_cast<size_t>(read) * format_.frameSize(), frames - read);
         if ((read < frames) && chunk_->isEndOfChunk() && !chunks_.try_pop(chunk_))
             throw SnapException("Not enough frames available, requested frames: " + cpt::to_string(frames) + ", available: " + cpt::to_string(read));
     }
@@ -177,8 +177,9 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
     frame_delta_ -= framesCorrection;
 
     uint32_t toRead = frames + framesCorrection;
-    if (toRead * format_.frameSize() > read_buffer_.size())
-        read_buffer_.resize(toRead * format_.frameSize());
+    const size_t bytesToRead = static_cast<size_t>(toRead) * format_.frameSize();
+    if (bytesToRead > read_buffer_.size())
+        read_buffer_.resize(bytesToRead);
     cs::time_point_clk tp = getNextPlayerChunk(read_buffer_.data(), toRead);
 
     const auto max = framesCorrection < 0 ? frames : toRead;
