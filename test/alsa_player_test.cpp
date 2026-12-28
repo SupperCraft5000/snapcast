@@ -458,6 +458,9 @@ TEST_CASE("ALSA reports volume changes of a mixer with several poll descriptors"
         // The mixer is opened again together with the device
         write_error = -ENODEV;
         REQUIRE(eventually([] { return ctl_opens > 1; }));
+        // The player sets its volume again, this also counts as a change by the server
+        std::this_thread::sleep_for(1200ms);
+        REQUIRE(mixer_volume == 70);
         change(20);
         change(40);
     }
