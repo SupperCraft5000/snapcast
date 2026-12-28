@@ -42,6 +42,8 @@ Nobody should be able to add malicious code unnoticed. That's why these rules ap
 
 Automatic checks find many mistakes, but not every hidden attack. The review by a second person is therefore the most important rule.
 
+AI tools follow the same rules, the short version for them is in [AGENTS.md](AGENTS.md).
+
 ### What to look for in a review
 
 - Does the change do only what the description says?
@@ -49,6 +51,21 @@ Automatic checks find many mistakes, but not every hidden attack. The review by 
 - Is data from the network checked before it's used?
 - Are build instructions or tests changed or switched off?
 - If something is unclear: ask, and don't approve it.
+
+## Credit for the work of others
+
+If code, ideas or reports of other people are used, this has to be visible, also when the code was changed or written anew:
+
+| What was used | Commit | Pull request |
+|---|---|---|
+| Code, unchanged or slightly adapted | Keep the author (`git cherry-pick`), put own changes into a separate commit | Link the original pull request and the author |
+| Code, rewritten on the basis of somebody's work | `Co-authored-by: Name <email>` and "Based on PR #…" | Link the original pull request and the author |
+| An idea, a report or the cause of a problem | `Reported-by: Name` or a sentence with the name, and the issue number | Link the issue and the person |
+
+- For `Co-authored-by`, use the email address of the original commit or the noreply address of the GitHub account. Never publish a private address that isn't public already.
+- Don't add anybody as co-author who didn't write any of the code.
+- Check that the license of the code is compatible with the [GPL-3.0](LICENSE) and keep existing copyright notices.
+- Add the person and the link to the contributors in the [README](README.md) and in [doc/fork.de.md](doc/fork.de.md), and the number of the issue or pull request to the [changelog](changelog.md).
 
 ## Reporting a vulnerability
 

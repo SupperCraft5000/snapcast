@@ -37,6 +37,8 @@ Niemand soll unbemerkt Schadcode einschleusen können. Deshalb gelten diese Rege
 
 Automatische Prüfungen finden viele Fehler, aber nicht jeden versteckten Angriff. Am wichtigsten ist deshalb die Prüfung durch eine zweite Person.
 
+Für KI-Werkzeuge gelten dieselben Regeln, die Kurzfassung für sie steht in [AGENTS.md](../AGENTS.md) (englisch).
+
 ### Worauf beim Prüfen zu achten ist
 
 - Macht die Änderung nur das, was in der Beschreibung steht?
@@ -44,6 +46,21 @@ Automatische Prüfungen finden viele Fehler, aber nicht jeden versteckten Angrif
 - Werden Daten aus dem Netzwerk geprüft, bevor sie verwendet werden?
 - Werden Bauanweisungen oder Tests geändert oder abgeschaltet?
 - Wenn etwas unklar ist: nachfragen und nicht freigeben.
+
+## Arbeit anderer nennen
+
+Wenn Code, Ideen oder Meldungen anderer einfließen, muss das sichtbar sein, auch wenn der Code geändert oder neu geschrieben wurde:
+
+| Was übernommen wurde | Commit | Pull Request |
+|---|---|---|
+| Code, unverändert oder leicht angepasst | Autor beibehalten (`git cherry-pick`), eigene Änderungen in einen eigenen Commit | Ursprünglichen Pull Request und Autor verlinken |
+| Code, auf Grundlage fremder Arbeit neu geschrieben | `Co-authored-by: Name <E-Mail>` und „Based on PR #…“ | Ursprünglichen Pull Request und Autor verlinken |
+| Idee, Meldung oder gefundene Ursache | `Reported-by: Name` oder ein Satz mit dem Namen, dazu die Issue-Nummer | Issue und Person verlinken |
+
+- Für `Co-authored-by` die E-Mail-Adresse aus dem ursprünglichen Commit oder die noreply-Adresse des GitHub-Kontos verwenden. Nie eine private Adresse veröffentlichen, die nicht schon öffentlich ist.
+- Niemanden als Mitautor eintragen, der nichts vom Code geschrieben hat.
+- Prüfen, ob die Lizenz des Codes zur [GPL-3.0](../LICENSE) passt, und vorhandene Copyright-Hinweise erhalten.
+- Person und Link bei den Mitwirkenden in der [README](../README.md) und in [fork.de.md](fork.de.md) ergänzen, die Nummer von Issue oder Pull Request im [Changelog](../changelog.md).
 
 ## Sicherheitslücke melden
 

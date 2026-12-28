@@ -6,6 +6,8 @@
 
 * Contributions must be licensed under the [GPL-3.0 License](LICENSE)
 
+* If you use code, ideas or reports of other people, name and link them, see [Credit for the work of others](https://github.com/SupperCraft5000/snapcast/blob/develop/MAINTAINERS.md#credit-for-the-work-of-others)
+
 * This project loosely follows the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html)
 
 * For better compatibility with embedded toolchains, the used C++ standard should be limited to C++17
