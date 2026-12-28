@@ -199,6 +199,7 @@ class WebSocket:
             if secure:
                 # Certificates are always verified, a private CA must be configured
                 context = ssl.create_default_context(cafile=ca_file)
+                context.minimum_version = ssl.TLSVersion.TLSv1_2
                 self._socket = context.wrap_socket(
                     self._socket, server_hostname=parts.hostname)
             self._handshake(parts)

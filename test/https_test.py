@@ -85,6 +85,7 @@ source = tcp://127.0.0.1:{free_port()}?name=base&codec=pcm
     def request(self, ca_file=None, host="127.0.0.1", client_cert=None):
         """Request with verification of the certificate and host name"""
         context = ssl.create_default_context(cafile=ca_file)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         if client_cert:
             context.load_cert_chain(*client_cert)
         with socket.create_connection(("127.0.0.1", self.port), timeout=5) as raw:

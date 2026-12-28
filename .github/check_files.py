@@ -44,7 +44,7 @@ def check(name: str, mode: str, data: bytes) -> str:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return "is neither text nor an allowed image"
-    if re.search("[\x00-\x08\x0e-\x1f]", text):
+    if any(char < " " and char not in "\t\n\v\f\r" for char in text):
         return "contains control characters"
     match = HIDDEN.search(text)
     if match:

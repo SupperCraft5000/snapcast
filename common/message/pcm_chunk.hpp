@@ -86,7 +86,10 @@ public:
 
         // logd << ", from: " << format.frameSize()*idx << ", to: " << format.frameSize()*idx + format.frameSize()*result;
         if (output_buffer != nullptr)
-            memcpy(static_cast<char*>(output_buffer), static_cast<char*>(payload) + format.frameSize() * idx_, format.frameSize() * result);
+        {
+            const size_t frame_size = format.frameSize();
+            memcpy(static_cast<char*>(output_buffer), static_cast<char*>(payload) + frame_size * idx_, frame_size * result);
+        }
 
         idx_ += result;
         // logd << ", new idx: " << idx << ", result: " << result << ", wireChunk->length: " << wireChunk->length << ", format.frameSize(): " <<
