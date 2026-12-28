@@ -43,6 +43,9 @@
 - Server: Report the current track position to clients that connect in the middle of a track
 - Server: Fix crash when removing a stream with a control script (PR #1588)
 - Server: Ignore empty permissions in `role`, e.g. after a trailing comma
+- Client: Set the volume when reconnecting to PulseAudio with `--mixer hardware`, mute the stream instead of setting its volume to 0 (Issue #1512, #1161)
+- Client: Fix memory corruption and missing volume changes with `--mixer hardware` and bluealsa (Issue #1317)
+- Client: Don't close the descriptor of the ALSA mixer more than once
 - Server: Name the peer in log messages of TCP control connections, don't log a normal disconnect as error (Issue #1566, PR #1567)
 
 ### General
