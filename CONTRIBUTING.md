@@ -10,7 +10,7 @@ You can contribute in several ways:
 
 * Star the project
 
-* Donate on [PayPal](https://www.paypal.me/badaix)
+* Donate to Johannes Pohl, the developer of the original project, on [PayPal](https://www.paypal.me/badaix)
 
 * Spread the word: blog about Snapcast, tell your friends ...
 

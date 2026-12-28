@@ -5,9 +5,6 @@
 **The same music in every room, perfectly in sync.**
 
 [![Tests](https://github.com/SupperCraft5000/snapcast/actions/workflows/test.yml/badge.svg?branch=develop)](https://github.com/SupperCraft5000/snapcast/actions/workflows/test.yml)
-[![Github Releases](https://img.shields.io/github/release/snapcast/snapcast.svg)](https://github.com/snapcast/snapcast/releases)
-[![GitHub Downloads](https://img.shields.io/github/downloads/snapcast/snapcast/total)](https://github.com/snapcast/snapcast/releases)
-[![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://www.paypal.me/badaix)
 
 [Quick start](#quick-start) · [Installation](#installation) · [Configuration](#configuration) · [Control](#control) · [Apps and integrations](#apps-and-integrations) · [Documentation](#documentation)
 
@@ -17,7 +14,7 @@
 > This is an unofficial fork of [snapcast/snapcast](https://github.com/snapcast/snapcast) with additional bug fixes,
 > see [Changes in this fork](#changes-in-this-fork) ([Deutsch](doc/fork.de.md)).
 > Packages with these fixes are on the [release page of this fork](https://github.com/SupperCraft5000/snapcast/releases).
-> Badges and all other download links on this page belong to the original project and do not contain them.
+> All other download links on this page belong to the original project and do not contain them.
 > Please do not report problems with this version to the original project.
 
 ## What is Snapcast?
@@ -81,6 +78,17 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes run on 
 | ![Settings survive a power cut](doc/img/power.jpg) | ![Saving no longer stops the music](doc/img/disk.jpg) | ![Ready for IPv6](doc/img/ipv6.jpg) |
 
 Packages for Debian 13 (amd64 and arm64) are on the [release page of this fork](https://github.com/SupperCraft5000/snapcast/releases), for other systems [build it from source](#build-from-source).
+
+### Contributors
+
+This fork does not collect donations. If you like Snapcast, you can support Johannes Pohl, the developer of the original project, via [PayPal](https://www.paypal.me/badaix).
+
+Thank you to everyone whose work is part of this fork:
+
+- **Original project:** [Johannes Pohl](https://github.com/badaix) and [all contributors of Snapcast](https://github.com/snapcast/snapcast/graphs/contributors)
+- **Code:** [NaturalDevCR](https://github.com/NaturalDevCR) ([PR 1481](https://github.com/snapcast/snapcast/pull/1481), [PR 1556](https://github.com/snapcast/snapcast/pull/1556), [PR 1579](https://github.com/snapcast/snapcast/pull/1579)), [BrianHeeseIs](https://github.com/BrianHeeseIs) ([PR 1542](https://github.com/snapcast/snapcast/pull/1542)), [Carl-Maxwell](https://github.com/Carl-Maxwell) ([PR 1572](https://github.com/snapcast/snapcast/pull/1572)), [CarlosDerSeher](https://github.com/CarlosDerSeher) ([PR 1576](https://github.com/snapcast/snapcast/pull/1576)), [CirrusNeptune](https://github.com/CirrusNeptune) ([PR 1537](https://github.com/snapcast/snapcast/pull/1537)), [davidgrillwatson](https://github.com/davidgrillwatson) ([PR 1525](https://github.com/snapcast/snapcast/pull/1525)), [dschrempf](https://github.com/dschrempf) ([PR 1550](https://github.com/snapcast/snapcast/pull/1550)), [ettom](https://github.com/ettom) ([PR 1548](https://github.com/snapcast/snapcast/pull/1548)), [olekristensen](https://github.com/olekristensen) ([PR 1557](https://github.com/snapcast/snapcast/pull/1557)), [olorin](https://github.com/olorin) ([PR 1573](https://github.com/snapcast/snapcast/pull/1573))
+- **Troubleshooting:** [ronluna](https://github.com/ronluna) found the cause and the fix of the PipeWire hang ([#1516](https://github.com/snapcast/snapcast/issues/1516)), [zagi988](https://github.com/zagi988) the decisive error code of the Windows crash ([#856](https://github.com/snapcast/snapcast/issues/856))
+- **Reports and ideas:** [alexyao2015](https://github.com/alexyao2015) ([#1472](https://github.com/snapcast/snapcast/issues/1472)), [b2ag](https://github.com/b2ag) ([#1198](https://github.com/snapcast/snapcast/issues/1198)), [Cabanon](https://github.com/Cabanon) ([#1455](https://github.com/snapcast/snapcast/issues/1455)), [cbrenberg](https://github.com/cbrenberg) ([#1545](https://github.com/snapcast/snapcast/issues/1545)), [dschrempf](https://github.com/dschrempf) ([#1516](https://github.com/snapcast/snapcast/issues/1516)), [emiham](https://github.com/emiham) ([#1529](https://github.com/snapcast/snapcast/issues/1529)), [gerroon](https://github.com/gerroon) ([#856](https://github.com/snapcast/snapcast/issues/856)), [Jacob-Bishop](https://github.com/Jacob-Bishop) ([#1283](https://github.com/snapcast/snapcast/issues/1283)), [leodurandfr](https://github.com/leodurandfr) ([#1570](https://github.com/snapcast/snapcast/issues/1570)), [MichaelUray](https://github.com/MichaelUray) ([#1253](https://github.com/snapcast/snapcast/issues/1253)), [mill1000](https://github.com/mill1000) ([#1288](https://github.com/snapcast/snapcast/issues/1288)), [Mohamed-Goma-MG](https://github.com/Mohamed-Goma-MG) ([#1535](https://github.com/snapcast/snapcast/issues/1535)), [ncsufan8628](https://github.com/ncsufan8628) ([#1292](https://github.com/snapcast/snapcast/issues/1292)), [niklasdoerfler](https://github.com/niklasdoerfler) ([#1046](https://github.com/snapcast/snapcast/issues/1046)), [Omar007](https://github.com/Omar007) ([#1119](https://github.com/snapcast/snapcast/issues/1119)), [Orestos](https://github.com/Orestos) ([#1568](https://github.com/snapcast/snapcast/issues/1568)), [rettier-claudi](https://github.com/rettier-claudi) ([#1569](https://github.com/snapcast/snapcast/issues/1569)), [rugarci](https://github.com/rugarci) ([#626](https://github.com/snapcast/snapcast/issues/626)), [Ryoya15](https://github.com/Ryoya15) ([#1581](https://github.com/snapcast/snapcast/issues/1581)), [skyslasher](https://github.com/skyslasher) ([#1045](https://github.com/snapcast/snapcast/issues/1045)), [skytux](https://github.com/skytux) ([#1553](https://github.com/snapcast/snapcast/issues/1553)), [tremby](https://github.com/tremby) ([#1489](https://github.com/snapcast/snapcast/issues/1489)), [typhoon2099](https://github.com/typhoon2099) ([#1052](https://github.com/snapcast/snapcast/issues/1052)), [yangsongx](https://github.com/yangsongx) ([#995](https://github.com/snapcast/snapcast/issues/995))
 
 ## Quick start
 
