@@ -321,6 +321,12 @@ The details are described in the [binary protocol](doc/binary_protocol.md).
 
 </details>
 
+## Help wanted
+
+This fork depends on one person at the moment, so we are looking for **maintainers and testers**. You don't need to know everything, testing packages helps, too.
+
+All code has to pass automatic tests and a security check, and is reviewed before it's added. This applies to maintainers as well. [How to join and all rules](MAINTAINERS.md)
+
 ## License
 
 [GNU GPL 3](LICENSE), like the original project by Johannes Pohl.

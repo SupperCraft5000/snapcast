@@ -2,6 +2,8 @@
 
 This security policy applies to public projects under the [Snapcast organization](https://github.com/snapcast) on GitHub.
 
+For problems that only exist in the [fork of SupperCraft5000](https://github.com/SupperCraft5000/snapcast), use the ["Report a vulnerability"](https://github.com/SupperCraft5000/snapcast/security/advisories/new) button of the fork. Problems that also exist in the original project should be reported there.
+
 ## Reporting a Vulnerability
 
 We encourage responsible disclosure of security vulnerabilities.
