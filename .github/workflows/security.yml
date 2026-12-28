@@ -1,0 +1,51 @@
+# Searches the code for security problems. The results are only visible for maintainers.
+name: Security
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - develop
+      - ci/tests
+  schedule:
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [c-cpp, python, actions]
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: ${{ matrix.language }}
+
+  files:
+    name: No compiled files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Search programs, libraries and archives
+        run: |
+          # Compiled code cannot be reviewed, so it's not allowed in the repository. The font is from the original project.
+          echo "$(sha256sum < doc/Audiowide.zip)" | grep -q "^5d6432956bb57868e8110b15c7c4e823f6cacb325f0a9cac15303041cf3a3a9d "
+          found=$(git ls-files -z ':!doc/Audiowide.zip' | xargs -0 file --mime-type | grep -E ': *application/(x-(pie-)?executable|x-sharedlib|x-object|x-archive|x-mach-binary|x-dosexec|vnd\.microsoft\.portable-executable|java-archive|zip|gzip|x-tar|x-xz|x-bzip2|zstd|x-7z-compressed|vnd\.debian\.binary-package)$' || true)
+          echo "$found"
+          test -z "$found"
