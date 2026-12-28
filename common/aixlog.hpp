@@ -54,8 +54,7 @@
 #include <Windows.h>
 // ERROR macro is defined in Windows header
 // To avoid conflict between these macro and declaration of ERROR / DEBUG in SEVERITY enum
-// We save macro and undef it
-#pragma push_macro("ERROR")
+// We undef ERROR for good: if it was restored, LOG(ERROR) would expand to severity 0 (= TRACE)
 #pragma push_macro("DEBUG")
 #undef ERROR
 #undef DEBUG
@@ -1243,8 +1242,7 @@ static std::ostream& operator<<(std::ostream& os, const Color& color)
 } // namespace AixLog
 
 #ifdef _WIN32
-// We restore the ERROR Windows macro
-#pragma pop_macro("ERROR")
+// We restore the DEBUG macro
 #pragma pop_macro("DEBUG")
 #endif
 

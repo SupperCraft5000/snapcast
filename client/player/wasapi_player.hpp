@@ -221,10 +221,13 @@ protected:
     }
 
 private:
+    /// Open the audio device and play until the player is stopped
+    /// @param last_error the last logged error, cleared when the device is running
+    /// @throws SnapException if the device fails
+    void playback(std::string& last_error);
+
     AudioSessionEventListener* audioEventListener_;
-    IAudioEndpointVolume* audioEndpointListener_;
     AudioEndpointVolumeCallback audioEndpointVolumeCallback_;
-    ClientSettings::SharingMode mode_;
 };
 
 #pragma warning(pop)

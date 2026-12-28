@@ -45,6 +45,7 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes run on 
 | `tcp://[::1]:1704` is not understood | IPv6 addresses in square brackets are supported | [#1472](https://github.com/snapcast/snapcast/issues/1472) |
 | A TCP stream cannot listen on `[::]` | Same fix, e.g. `tcp://[::]:4953?name=test&mode=server` | [#1198](https://github.com/snapcast/snapcast/issues/1198) |
 | The Windows client crashes when connected via IPv6 | The MAC address is also found for IPv6 | [#1581](https://github.com/snapcast/snapcast/issues/1581) |
+| The Windows client exits when the audio device disappears, e.g. on standby or when the screen turns off | The audio device is opened again | [#856](https://github.com/snapcast/snapcast/issues/856) |
 | A client that reconnects after a crash ignores volume and stream changes | Changes are sent to every connection of the client, dead ones are dropped after about 20 s | [#1575](https://github.com/snapcast/snapcast/issues/1575), [PR 1576](https://github.com/snapcast/snapcast/pull/1576) by @CarlosDerSeher |
 | The client hangs on exit or stream change with PipeWire | The PipeWire loop is stopped explicitly | [#1516](https://github.com/snapcast/snapcast/issues/1516) |
 | 24 bit streams are played wrong with PipeWire | The correct format is announced | [PR 1550](https://github.com/snapcast/snapcast/pull/1550) by @dschrempf |

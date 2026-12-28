@@ -19,6 +19,9 @@
 - Fix crash when removing the last stream (Issue #1559, PR #1560)
 - Fix parsing of URIs with IPv6 addresses (Issue #1472, #1198)
 - Client: Fix crash on Windows when connected via IPv6 (Issue #1581)
+- Client: Reopen the audio device on Windows if it becomes invalid, e.g. after standby (Issue #856)
+- Client: Fix buffer overflows and 24 bit playback on Windows
+- Fix missing error messages in the log on Windows
 - Server: Save `server.json` atomically to not lose settings on power loss (Issue #1569)
 - Server: Don't block audio and time sync while saving `server.json` (Issue #1570)
 - Server: Send per-client changes to every session of the client (Issue #1575, PR #1576)

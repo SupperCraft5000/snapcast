@@ -81,6 +81,9 @@ _COM_SMARTPTR_TYPEDEF(IAudioClient, __uuidof(IAudioClient));
 _COM_SMARTPTR_TYPEDEF(IPropertyStore, __uuidof(IPropertyStore));
 _COM_SMARTPTR_TYPEDEF(IAudioSessionManager, __uuidof(IAudioSessionManager));
 _COM_SMARTPTR_TYPEDEF(IAudioSessionControl, __uuidof(IAudioSessionControl));
+_COM_SMARTPTR_TYPEDEF(IAudioRenderClient, __uuidof(IAudioRenderClient));
+_COM_SMARTPTR_TYPEDEF(IAudioClock, __uuidof(IAudioClock));
+_COM_SMARTPTR_TYPEDEF(IAudioEndpointVolume, __uuidof(IAudioEndpointVolume));
 
 #define REFTIMES_PER_SEC 10000000
 #define REFTIMES_PER_MILLISEC 10000
@@ -91,8 +94,7 @@ EXTERN_C const PROPERTYKEY DECLSPEC_SELECTANY PKEY_Device_FriendlyName = {{0xa45
     if (FAILED(hres))                                                                                                                                          \
     {                                                                                                                                                          \
         stringstream ss;                                                                                                                                       \
-        ss << "HRESULT fault status: " << hex << (hres) << " line " << dec << __LINE__ << "\n";                                                                \
-        LOG(FATAL, LOG_TAG) << ss.str();                                                                                                                       \
+        ss << "HRESULT fault status: " << hex << (hres) << " line " << dec << __LINE__;                                                                        \
         throw SnapException(ss.str());                                                                                                                         \
     }
 
@@ -107,8 +109,8 @@ WASAPIPlayer::WASAPIPlayer(boost::asio::io_context& io_context, const ClientSett
 
 WASAPIPlayer::~WASAPIPlayer()
 {
-    audioEndpointListener_->UnregisterControlChangeNotify(&audioEndpointVolumeCallback_);
     WASAPIPlayer::stop();
+    audioEventListener_->Release();
 }
 
 inline PcmDevice convertToDevice(int idx, IMMDevicePtr& device)
@@ -200,6 +202,47 @@ vector<PcmDevice> WASAPIPlayer::pcm_list()
 #pragma warning(disable : 4127)
 void WASAPIPlayer::worker()
 {
+    // The audio device can become invalid at any time, e.g. on standby, when a display with audio output
+    // is turned off, or when the device is unplugged. Open it again instead of terminating the client.
+    std::string last_error;
+    while (active_)
+    {
+        std::string error;
+        try
+        {
+            playback(last_error);
+        }
+        catch (const std::exception& e)
+        {
+            error = e.what();
+        }
+        catch (const _com_error& e)
+        {
+            stringstream ss;
+            ss << "COM error: " << hex << e.Error();
+            error = ss.str();
+        }
+
+        if (!active_)
+            break;
+
+        // Log the same error only once while the device is not available
+        if (error != last_error)
+        {
+            LOG(ERROR, LOG_TAG) << "Playback failed: " << error << ", trying to reopen the audio device\n";
+            last_error = error;
+        }
+
+        // The chunks will be outdated when the device is available again
+        stream_->clearChunks();
+        for (int i = 0; (i < 10) && active_; ++i)
+            this_thread::sleep_for(100ms);
+    }
+}
+
+
+void WASAPIPlayer::playback(std::string& last_error)
+{
     assert(sizeof(char) == sizeof(BYTE));
 
     HRESULT hr;
@@ -209,7 +252,8 @@ void WASAPIPlayer::worker()
     waveformat->wFormatTag = WAVE_FORMAT_PCM;
     waveformat->nChannels = stream_->getFormat().channels();
     waveformat->nSamplesPerSec = stream_->getFormat().rate();
-    waveformat->wBitsPerSample = stream_->getFormat().bits();
+    // 24 bit samples are stored in 32 bit
+    waveformat->wBitsPerSample = stream_->getFormat().sampleSize() * 8;
 
     waveformat->nBlockAlign = waveformat->nChannels * waveformat->wBitsPerSample / 8;
     waveformat->nAvgBytesPerSec = waveformat->nSamplesPerSec * waveformat->nBlockAlign;
@@ -220,7 +264,7 @@ void WASAPIPlayer::worker()
     waveformatExtended->Format = *waveformat;
     waveformatExtended->Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     waveformatExtended->Format.cbSize = 22;
-    waveformatExtended->Samples.wValidBitsPerSample = waveformat->wBitsPerSample;
+    waveformatExtended->Samples.wValidBitsPerSample = stream_->getFormat().bits();
     waveformatExtended->dwChannelMask = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
     waveformatExtended->SubFormat = KSDATAFORMAT_SUBTYPE_PCM;
 
@@ -239,27 +283,33 @@ void WASAPIPlayer::worker()
     }
     else
     {
-        IMMDeviceCollectionPtr devices = nullptr;
-        hr = deviceEnumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devices);
+        // Open the device by its ID, the index changes when devices are added or removed
+        const auto& name = settings_.pcm_device.name;
+        int size = MultiByteToWideChar(CP_UTF8, 0, name.c_str(), -1, NULL, 0);
+        std::wstring id(size, 0);
+        MultiByteToWideChar(CP_UTF8, 0, name.c_str(), -1, &id[0], size);
+        hr = deviceEnumerator->GetDevice(id.c_str(), &device);
         CHECK_HR(hr);
-
-        devices->Item(settings_.pcm_device.idx - 1, &device);
     }
 
     IPropertyStorePtr properties = nullptr;
     hr = device->OpenPropertyStore(STGM_READ, &properties);
     CHECK_HR(hr);
 
-    PROPVARIANT format;
-    hr = properties->GetValue(PKEY_AudioEngine_DeviceFormat, &format);
-    CHECK_HR(hr);
-
-    PWAVEFORMATEX formatEx = (PWAVEFORMATEX)format.blob.pBlobData;
-    LOG(INFO, LOG_TAG) << "Device accepts format: " << formatEx->nSamplesPerSec << ":" << formatEx->wBitsPerSample << ":" << formatEx->nChannels << "\n";
     // Activate the device
     IAudioClientPtr audioClient = nullptr;
     hr = device->Activate(IID_IAudioClient, CLSCTX_SERVER, NULL, (void**)&audioClient);
     CHECK_HR(hr);
+
+    PROPVARIANT format;
+    PropVariantInit(&format);
+    hr = properties->GetValue(PKEY_AudioEngine_DeviceFormat, &format);
+    if (SUCCEEDED(hr) && (format.vt == VT_BLOB) && (format.blob.cbSize >= sizeof(WAVEFORMATEX)))
+    {
+        PWAVEFORMATEX formatEx = (PWAVEFORMATEX)format.blob.pBlobData;
+        LOG(INFO, LOG_TAG) << "Device accepts format: " << formatEx->nSamplesPerSec << ":" << formatEx->wBitsPerSample << ":" << formatEx->nChannels << "\n";
+    }
+    PropVariantClear(&format);
 
     if (settings_.sharing_mode == ClientSettings::SharingMode::exclusive)
     {
@@ -284,10 +334,16 @@ void WASAPIPlayer::worker()
     // register
     hr = control->RegisterAudioSessionNotification(audioEventListener_);
     CHECK_HR(hr);
+    // unregister when leaving this function
+    std::shared_ptr<void> sessionGuard(nullptr, [&](void*) { control->UnregisterAudioSessionNotification(audioEventListener_); });
 
-    hr = device->Activate(IID_IAudioEndpointVolume, CLSCTX_ALL, NULL, (void**)&audioEndpointListener_);
+    IAudioEndpointVolumePtr endpointVolume = nullptr;
+    hr = device->Activate(IID_IAudioEndpointVolume, CLSCTX_ALL, NULL, (void**)&endpointVolume);
+    CHECK_HR(hr);
 
-    audioEndpointListener_->RegisterControlChangeNotify((IAudioEndpointVolumeCallback*)&audioEndpointVolumeCallback_);
+    hr = endpointVolume->RegisterControlChangeNotify(&audioEndpointVolumeCallback_);
+    CHECK_HR(hr);
+    std::shared_ptr<void> endpointGuard(nullptr, [&](void*) { endpointVolume->UnregisterControlChangeNotify(&audioEndpointVolumeCallback_); });
 
     // Get the device period
     REFERENCE_TIME hnsRequestedDuration = REFTIMES_PER_SEC;
@@ -330,12 +386,12 @@ void WASAPIPlayer::worker()
     CHECK_HR(hr);
 
     // Get the rendering service
-    IAudioRenderClient* renderClient = NULL;
+    IAudioRenderClientPtr renderClient = nullptr;
     hr = audioClient->GetService(IID_IAudioRenderClient, (void**)&renderClient);
     CHECK_HR(hr);
 
     // Grab the clock service
-    IAudioClock* clock = NULL;
+    IAudioClockPtr clock = nullptr;
     hr = audioClient->GetService(IID_IAudioClock, (void**)&clock);
     CHECK_HR(hr);
 
@@ -349,7 +405,14 @@ void WASAPIPlayer::worker()
     hr = audioClient->Start();
     CHECK_HR(hr);
 
-    size_t bufferSize = bufferFrameCount * waveformatExtended->Format.nBlockAlign;
+    if (!last_error.empty())
+    {
+        LOG(NOTICE, LOG_TAG) << "Audio device is available again\n";
+        last_error.clear();
+    }
+
+    const size_t frameSize = waveformatExtended->Format.nBlockAlign;
+    size_t bufferSize = bufferFrameCount * frameSize;
     BYTE* buffer;
     unique_ptr<char[]> queueBuffer(new char[bufferSize]);
     UINT64 position = 0, bufferPosition = 0, frequency;
@@ -360,22 +423,10 @@ void WASAPIPlayer::worker()
         DWORD returnVal = WaitForSingleObject(eventHandle.get(), 2000);
         if (returnVal != WAIT_OBJECT_0)
         {
-            // stop();
-            LOG(INFO, LOG_TAG) << "Got timeout waiting for audio device callback\n";
-            CHECK_HR(ERROR_TIMEOUT);
-
-            hr = audioClient->Stop();
-            CHECK_HR(hr);
-            hr = audioClient->Reset();
-            CHECK_HR(hr);
-
-            while (active_ && !stream_->waitForChunk(std::chrono::milliseconds(100)))
-                LOG(INFO, LOG_TAG) << "Waiting for chunk\n";
-
-            hr = audioClient->Start();
-            CHECK_HR(hr);
-            bufferPosition = 0;
-            break;
+            // The device is not running anymore
+            if (!active_)
+                break;
+            throw SnapException("Timeout waiting for audio device callback");
         }
 
         // Thread was sleeping above, double check that we are still running
@@ -383,7 +434,7 @@ void WASAPIPlayer::worker()
             break;
 
         // update our volume from IAudioControl
-        if (mode_ == ClientSettings::SharingMode::exclusive)
+        if (settings_.sharing_mode == ClientSettings::SharingMode::exclusive)
         {
             volCorrection_ = audioEventListener_->getVolume();
             // muteOverride = audioEventListener_->getMuted(); // use this for also applying audio mixer mute state
@@ -412,7 +463,14 @@ void WASAPIPlayer::worker()
                 adjustVolume(queueBuffer.get(), available);
                 hr = renderClient->GetBuffer(available, &buffer);
                 CHECK_HR(hr);
-                memcpy(buffer, queueBuffer.get(), bufferSize);
+                if (stream_->getFormat().bits() == 24)
+                {
+                    // Snapcast stores 24 bit samples in the lower 3 bytes, WASAPI expects them in the upper 3 bytes
+                    auto* samples = reinterpret_cast<uint32_t*>(queueBuffer.get());
+                    for (size_t n = 0; n < static_cast<size_t>(available) * waveformat->nChannels; ++n)
+                        samples[n] <<= 8;
+                }
+                memcpy(buffer, queueBuffer.get(), available * frameSize);
                 hr = renderClient->ReleaseBuffer(available, 0);
                 CHECK_HR(hr);
 
@@ -520,7 +578,7 @@ HRESULT STDMETHODCALLTYPE AudioSessionEventListener::OnSessionDisconnected(Audio
             pszReason = "exclusive-mode override";
             break;
     }
-    LOG(INFO, LOG_TAG) << "Audio session disconnected (reason: " << pszReason << ")";
+    LOG(INFO, LOG_TAG) << "Audio session disconnected (reason: " << pszReason << ")\n";
 
     return S_OK;
 }
