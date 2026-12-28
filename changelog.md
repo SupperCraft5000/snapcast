@@ -38,6 +38,8 @@
 - Server: Don't send a second, empty response to HTTP control requests
 - Server: Fix memory leak when the cover image changes
 - Server: Report the current track position to clients that connect in the middle of a track
+- Server: Fix crash when removing a stream with a control script (PR #1588)
+- Server: Ignore empty permissions in `role`, e.g. after a trailing comma
 
 ### General
 

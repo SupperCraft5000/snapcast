@@ -59,6 +59,7 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes run on 
 | ALSA playback doesn't recover from gaps in the stream | Short gaps are filled with silence, the device is reopened after errors | [#1555](https://github.com/snapcast/snapcast/issues/1555), [PR 1556](https://github.com/snapcast/snapcast/pull/1556) by @NaturalDevCR |
 | A TCP source is blocked if the sender disappears | The newest connection replaces the previous one, dead ones are detected | [#1480](https://github.com/snapcast/snapcast/issues/1480), [#1553](https://github.com/snapcast/snapcast/issues/1553), [PR 1481](https://github.com/snapcast/snapcast/pull/1481) by @NaturalDevCR |
 | Paused PipeWire sources are still shown as playing | They are set to idle | [PR 1537](https://github.com/snapcast/snapcast/pull/1537) by @CirrusNeptune |
+| The server can crash when a stream with a control script is removed, e.g. by Music Assistant | The control script is stopped completely first | [PR 1588](https://github.com/snapcast/snapcast/pull/1588) |
 
 **New features**
 

@@ -28,6 +28,7 @@ Sie laufen auf einem Server mit Debian 13 und Music Assistant, die meisten ander
 | ALSA erholt sich nicht von Lücken im Stream | Kurze Lücken werden mit Stille gefüllt, nach Fehlern wird das Gerät neu geöffnet | [#1555](https://github.com/snapcast/snapcast/issues/1555), [PR 1556](https://github.com/snapcast/snapcast/pull/1556) von @NaturalDevCR |
 | Eine TCP-Quelle ist blockiert, wenn der Sender verschwindet | Die neueste Verbindung ersetzt die vorherige, tote werden erkannt | [#1480](https://github.com/snapcast/snapcast/issues/1480), [#1553](https://github.com/snapcast/snapcast/issues/1553), [PR 1481](https://github.com/snapcast/snapcast/pull/1481) von @NaturalDevCR |
 | Pausierte PipeWire-Quellen gelten weiter als laufend | Sie werden auf inaktiv gesetzt | [PR 1537](https://github.com/snapcast/snapcast/pull/1537) von @CirrusNeptune |
+| Der Server kann abstürzen, wenn ein Stream mit Steuerskript entfernt wird, z. B. durch Music Assistant | Das Steuerskript wird vorher vollständig beendet | [PR 1588](https://github.com/snapcast/snapcast/pull/1588) |
 
 ## Neue Funktionen
 
