@@ -38,7 +38,7 @@ You are welcome to contribute code in order to fix a bug or to implement a new f
 
 Only start working on the Pull Request after the team assigned the issue to you to avoid unnecessary efforts.
 
-Please note that Snapweb related contributions should be made in the [Snapweb project](https://github.com/snapcast/snapweb).
+The web interface is not part of this repository. If a function needs a change in the web interface, make it in the [Snapweb of this fork](https://github.com/SupperCraft5000/snapweb), see [Changes of the web interface](MAINTAINERS.md#changes-of-the-web-interface).
 
 The following rule governs code contributions:
 
