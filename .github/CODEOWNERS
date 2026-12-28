@@ -1,0 +1,12 @@
+# Changes of these files need the approval of the owner, see MAINTAINERS.md
+/.github/                     @SupperCraft5000
+/extras/                      @SupperCraft5000
+/server/etc/                  @SupperCraft5000
+/server/authinfo.*            @SupperCraft5000
+/server/jwt.*                 @SupperCraft5000
+/server/server_settings.hpp   @SupperCraft5000
+CMakeLists.txt                @SupperCraft5000
+*.cmake                       @SupperCraft5000
+/MAINTAINERS.md               @SupperCraft5000
+/doc/maintainers.de.md        @SupperCraft5000
+/SECURITY.md                  @SupperCraft5000

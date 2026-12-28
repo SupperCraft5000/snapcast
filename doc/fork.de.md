@@ -57,3 +57,7 @@ Danke an alle, deren Arbeit in diesem Fork steckt:
 
 Pakete für Debian 13 (amd64 und arm64) gibt es auf der [Release-Seite dieses Forks](https://github.com/SupperCraft5000/snapcast/releases), für andere Systeme muss er [selbst gebaut](build.md) werden.
 Probleme mit dieser Version bitte nicht beim Originalprojekt melden.
+
+## Mithelfen
+
+Dieser Fork hängt im Moment an einer Person, deshalb suchen wir **Maintainer und Tester**. Jeder Code durchläuft vor der Übernahme automatische Tests und eine Sicherheitsprüfung, auch der von Maintainern. [So kannst du mitmachen](maintainers.de.md)

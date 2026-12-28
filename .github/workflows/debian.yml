@@ -1,12 +1,18 @@
-# Builds the packages for the current Debian release on GitHub's own runners.
-# "package.yml" of the original project needs a self-hosted Raspberry Pi and creates a release.
+# Builds the packages of this fork on GitHub's own runners. Only Debian 13 by default,
+# all supported systems if "release" is set (or on the branch "ci/release-packages").
 name: Debian package
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Build the packages for all systems
+        type: boolean
+        default: false
   push:
     branches:
       - ci/debian-package
+      - ci/release-packages
 
 permissions:
   contents: read
@@ -19,6 +25,31 @@ env:
   DEBIAN_FRONTEND: noninteractive
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.plan.outputs.packages }}
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+      - id: plan
+        env:
+          RELEASE: ${{ inputs.release || github.ref_name == 'ci/release-packages' }}
+        run: |
+          python3 - >> $GITHUB_OUTPUT <<'END'
+          import json, os
+          release = os.environ["RELEASE"] == "true"
+          systems = [("trixie", "debian:trixie", ["default", "with-pulse", "with-pipewire"])]
+          if release:
+              systems += [("bookworm", "debian:bookworm", ["default"]), ("noble", "ubuntu:24.04", ["default"])]
+          options = {"default": "", "with-pulse": "-DBUILD_WITH_PULSE=ON", "with-pipewire": "-DBUILD_WITH_PIPEWIRE=ON"}
+          runners = {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}
+          packages = [{"dist": dist, "image": image, "variant": variant, "options": options[variant], "arch": arch, "os": runner}
+                      for dist, image, variants in systems for variant in variants for arch, runner in runners.items()]
+          print("packages=" + json.dumps(packages))
+          print("release=" + json.dumps(release))
+          END
+
   snapweb:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -45,24 +76,14 @@ jobs:
           if-no-files-found: error
 
   build:
-    needs: snapweb
+    needs: [plan, snapweb]
     strategy:
       fail-fast: false
       matrix:
-        arch: [amd64, arm64]
-        variant: [default, with-pulse, with-pipewire]
-        include:
-          - arch: amd64
-            os: ubuntu-24.04
-          - arch: arm64
-            os: ubuntu-24.04-arm
-          - variant: with-pulse
-            options: -DBUILD_WITH_PULSE=ON
-          - variant: with-pipewire
-            options: -DBUILD_WITH_PIPEWIRE=ON
-    name: build (${{ matrix.arch }}, ${{ matrix.variant }})
+        include: ${{ fromJson(needs.plan.outputs.packages) }}
+    name: build (${{ matrix.dist }}, ${{ matrix.arch }}, ${{ matrix.variant }})
     runs-on: ${{ matrix.os }}
-    container: debian:trixie
+    container: ${{ matrix.image }}
     timeout-minutes: 60
     steps:
       - name: Get dependencies
@@ -99,38 +120,32 @@ jobs:
             name=$(basename $file .deb)
             [ "${{ matrix.variant }}" = default ] || name=${name}_${{ matrix.variant }}
             # "~" is not allowed in all file names
-            mv $file "packages/$(echo $name | tr '~' '.')_trixie.deb"
+            mv $file "packages/$(echo $name | tr '~' '.')_${{ matrix.dist }}.deb"
           done
           # PulseAudio only affects the client
           [ "${{ matrix.variant }}" != with-pulse ] || rm packages/snapserver_*
           ls -l packages
       - uses: actions/upload-artifact@v4
         with:
-          name: debian-trixie-${{ matrix.arch }}-${{ matrix.variant }}
+          name: deb-${{ matrix.dist }}-${{ matrix.arch }}-${{ matrix.variant }}
           path: packages/*.deb
           if-no-files-found: error
 
   test:
-    needs: build
+    needs: [plan, build]
     strategy:
       fail-fast: false
       matrix:
-        arch: [amd64, arm64]
-        variant: [default, with-pulse, with-pipewire]
-        include:
-          - arch: amd64
-            os: ubuntu-24.04
-          - arch: arm64
-            os: ubuntu-24.04-arm
-    name: test (${{ matrix.arch }}, ${{ matrix.variant }})
+        include: ${{ fromJson(needs.plan.outputs.packages) }}
+    name: test (${{ matrix.dist }}, ${{ matrix.arch }}, ${{ matrix.variant }})
     runs-on: ${{ matrix.os }}
-    container: debian:trixie
+    container: ${{ matrix.image }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
-          name: debian-trixie-${{ matrix.arch }}-${{ matrix.variant }}
+          name: deb-${{ matrix.dist }}-${{ matrix.arch }}-${{ matrix.variant }}
           path: packages
       - name: Install in a clean system
         run: |
@@ -156,3 +171,52 @@ jobs:
           test -s /var/lib/snapserver/server.json || ls -l /var/lib/snapserver
       - name: Remove
         run: apt-get purge -yq snapclient $([ "${{ matrix.variant }}" = with-pulse ] || echo snapserver)
+
+  windows:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    name: windows (amd64)
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        id: cache-dependencies
+        with:
+          path: c:\vcpkg\installed
+          key: ${{ runner.os }}-dependencies
+      - name: Get dependencies
+        if: steps.cache-dependencies.outputs.cache-hit != 'true'
+        run: |
+          cd c:\vcpkg
+          git pull
+          vcpkg.exe update
+          vcpkg.exe --triplet x64-windows install libflac libvorbis soxr opus openssl boost-asio boost-beast
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=x64-windows -DREVISION=$GITHUB_SHA -DWERROR=ON
+          cmake --build build --config Release --parallel 4
+      - name: Create zip file
+        shell: bash
+        run: |
+          mkdir snapclient
+          cp bin/Release/snapclient.exe LICENSE snapclient/
+          for dll in FLAC ogg opus vorbis soxr libcrypto-3-x64 libssl-3-x64; do
+            cp "$VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/$dll.dll" snapclient/
+          done
+          cp "$(find '/c/Program Files/Microsoft Visual Studio/2022' -iname 'vc_redist.x64.exe' | head -1)" snapclient/
+          version=$(sed -n 's/^## Version //p' changelog.md | head -1 | tr -d '\r')
+          7z a "snapclient_$version.fork$(date -u +%Y%m%d%H%M).${GITHUB_SHA:0:8}_windows_amd64.zip" snapclient
+          ls -l snapclient ./*.zip
+      - name: Test the zip file without the installed libraries
+        shell: bash
+        run: |
+          mkdir test-zip && cd test-zip && 7z x ../snapclient_*_windows_amd64.zip
+          cd snapclient && env PATH="/usr/bin:/c/Windows/System32" ./snapclient.exe --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-amd64
+          path: snapclient_*_windows_amd64.zip
+          if-no-files-found: error

@@ -1,0 +1,94 @@
+# Tests of this fork, only on Debian 13. The packages are built in "debian.yml".
+name: Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - develop
+      - ci/tests
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BOOST_VERSION: 1.92.0
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [asan, tsan]
+        include:
+          - sanitizer: asan
+            option: -DASAN=ON
+          - sanitizer: tsan
+            option: -DTSAN=ON
+    name: Debian 13 (${{ matrix.sanitizer }})
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
+      # Needed by the sanitizers: ptrace for the leak check, personality() for "setarch -R"
+      options: --cap-add=SYS_PTRACE --security-opt seccomp=unconfined
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - name: Get dependencies
+        run: |
+          apt-get update
+          apt-get install -yq --no-install-recommends ca-certificates wget bzip2 git build-essential ccache cmake pkg-config python3 openssl \
+            libasound2-dev libasound2-plugins alsa-utils libsoxr-dev libvorbis-dev libflac-dev libopus-dev libpulse-dev \
+            libavahi-client-dev libexpat1-dev libssl-dev libpipewire-0.3-dev
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: tests-${{ matrix.sanitizer }}-${{ github.sha }}
+          restore-keys: tests-${{ matrix.sanitizer }}-
+      - name: Get Boost
+        run: |
+          BOOST=boost_${BOOST_VERSION//./_}
+          wget -q https://archives.boost.io/release/$BOOST_VERSION/source/$BOOST.tar.bz2
+          tar xjf $BOOST.tar.bz2 -C /opt
+          mv /opt/$BOOST /opt/boost
+      - name: Build
+        run: |
+          cmake -S . -B build -DBUILD_TESTS=ON ${{ matrix.option }} -DBOOST_ROOT=/opt/boost -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DBUILD_WITH_PULSE=ON -DBUILD_WITH_PIPEWIRE=ON \
+            -DCMAKE_CXX_FLAGS="-DJSON_HAS_CPP_14 -D_GLIBCXX_SANITIZE_VECTOR"
+          cmake --build build --parallel 4
+      - name: Unit tests
+        timeout-minutes: 10
+        run: |
+          setarch -R ./bin/snapcast_test
+          setarch -R ./bin/alsa_player_test
+          setarch -R ./bin/tcp_stream_test
+      - name: Tests with server and client
+        timeout-minutes: 10
+        env:
+          # These tests check invalid accesses, not existing leaks on shutdown
+          ASAN_OPTIONS: detect_leaks=0
+          SNAPCLIENT_BINARY: ${{ github.workspace }}/bin/snapclient
+        run: |
+          python3 test/meta_mpd_test.py -v
+          python3 test/meta_music_assistant_test.py -v
+          setarch -R python3 test/music_assistant_integration_test.py ./bin/snapserver
+          setarch -R python3 test/https_test.py ./bin/snapserver
+          setarch -R python3 test/client_clock_test.py -v
+      - name: Remove streams while they are in use
+        if: matrix.sanitizer == 'asan'
+        timeout-minutes: 5
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: python3 test/stream_removal_test.py ./bin/snapserver
