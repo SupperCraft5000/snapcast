@@ -510,7 +510,8 @@ int main(int argc, char** argv)
                 cout << "Options are a comma separated list of:\n"
                      << " \"buffer_time=<buffer size [ms]>\" - default 100, min 10\n"
                      << " \"server=<PulseAudio server>\" - default not-set: use the default server\n"
-                     << " \"property=<key>=<value>\" - can be set multiple times, default 'media.role=music'\n";
+                     << " \"property=<key>=<value>\" - can be set multiple times, default 'media.role=music'\n"
+                     << " \"idle_threshold_ms=<time [ms]>\" - disconnect after this time without audio, default 5000, 0: never\n";
             }
 #endif
 #ifdef HAS_ALSA
@@ -524,8 +525,9 @@ int main(int argc, char** argv)
 #ifdef HAS_PIPEWIRE
             else if (settings.player.player_name == player::PIPEWIRE)
             {
-                cout << "Options are:\n"
-                     << " \"buffer_time=<total buffer size [ms]>\" - default <not set, PipeWire will decide>, min 10\n";
+                cout << "Options are a comma separated list of:\n"
+                     << " \"buffer_time=<total buffer size [ms]>\" - default <not set, PipeWire will decide>, min 10\n"
+                     << " \"idle_threshold_ms=<time [ms]>\" - suspend the stream after this time without audio, default 5000, 0: never\n";
             }
 #endif
             else

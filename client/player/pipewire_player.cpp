@@ -24,6 +24,7 @@
 #include "common/aixlog.hpp"
 #include "common/snap_exception.hpp"
 #include "common/str_compat.hpp"
+#include "common/time_defs.hpp"
 #include "common/utils/string_utils.hpp"
 
 // 3rd party headers
@@ -44,6 +45,9 @@ namespace player
 {
 
 static constexpr auto LOG_TAG = "PipeWirePlayer";
+
+/// Interval to check if the stream must be suspended or resumed
+static constexpr auto IDLE_CHECK_INTERVAL = 50ms;
 
 #ifdef __clang__
 #pragma GCC diagnostic push
@@ -196,6 +200,10 @@ PipeWirePlayer::PipeWirePlayer(boost::asio::io_context& io_context, const Client
 
     if (params.find("buffer_time") != params.end())
         node_latency_ = std::chrono::milliseconds(std::max(cpt::stoi(params["buffer_time"].front()), 10));
+
+    if (params.find("idle_threshold_ms") != params.end())
+        idle_threshold_ = std::chrono::milliseconds(std::max(cpt::stoi(params["idle_threshold_ms"].front()), 0));
+    LOG(INFO, LOG_TAG) << "Using idle_threshold: " << idle_threshold_.count() << " ms\n";
 }
 
 
@@ -357,9 +365,14 @@ void PipeWirePlayer::onProcess()
     if (!stream_->getPlayerChunkOrSilence(dst, chronos::usec(delay_us), n_frames))
     {
         // LOG(DEBUG, LOG_TAG) << "Failed to get chunk. Playing silence.\n";
+        // The stream must not be suspended from this realtime thread, onIdleTimer will do it
+        if ((idle_threshold_ > 0ms) && (chronos::getTickCount() - last_chunk_tick_ > idle_threshold_.count()))
+            idle_ = true;
     }
     else
     {
+        last_chunk_tick_ = chronos::getTickCount();
+        idle_ = false;
         adjustVolume(reinterpret_cast<char*>(dst), n_frames);
     }
 
@@ -375,6 +388,35 @@ void PipeWirePlayer::on_process(void* userdata)
 {
     auto* player = static_cast<PipeWirePlayer*>(userdata);
     player->onProcess();
+}
+
+
+void PipeWirePlayer::onIdleTimer()
+{
+    const bool chunk_available = stream_->waitForChunk(0ms);
+    // Chunks can be available without being played, e.g. if the latency is higher than the buffer
+    if (stream_active_ && idle_ && !chunk_available)
+    {
+        LOG(INFO, LOG_TAG) << "No chunk received for " << idle_threshold_.count() << " ms, suspending the stream\n";
+        stream_active_ = false;
+        pw_stream_set_active(pw_stream_, false);
+    }
+    else if (!stream_active_ && chunk_available)
+    {
+        LOG(INFO, LOG_TAG) << "Chunk available, resuming the stream\n";
+        last_chunk_tick_ = chronos::getTickCount();
+        idle_ = false;
+        stream_active_ = true;
+        pw_stream_set_active(pw_stream_, true);
+    }
+}
+
+
+void PipeWirePlayer::on_idle_timer(void* userdata, uint64_t expirations)
+{
+    std::ignore = expirations;
+    auto* player = static_cast<PipeWirePlayer*>(userdata);
+    player->onIdleTimer();
 }
 
 
@@ -535,6 +577,10 @@ void PipeWirePlayer::initPipewire()
     std::array<const struct spa_pod*, 1> params;
     params[0] = spa_format_audio_raw_build(&b, SPA_PARAM_EnumFormat, &spa_audio_info);
 
+    last_chunk_tick_ = chronos::getTickCount();
+    idle_ = false;
+    stream_active_ = true;
+
     // Connect stream
     // NOLINTBEGIN(clang-analyzer-optin.core.EnumCastOutOfRange)
     auto flags = static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS | PW_STREAM_FLAG_RT_PROCESS);
@@ -545,10 +591,30 @@ void PipeWirePlayer::initPipewire()
         uninitPipewire();
         throw SnapException("Failed to connect PipeWire stream: " + std::string(spa_strerror(res)));
     }
+
+    if (idle_threshold_ > 0ms)
+    {
+        auto* loop = pw_main_loop_get_loop(pw_main_loop_);
+        idle_timer_ = pw_loop_add_timer(loop, on_idle_timer, this);
+        if (idle_timer_ == nullptr)
+        {
+            LOG(WARNING, LOG_TAG) << "Failed to create the idle timer, the stream will not be suspended\n";
+            return;
+        }
+        struct timespec interval = {};
+        interval.tv_nsec = std::chrono::nanoseconds(IDLE_CHECK_INTERVAL).count();
+        pw_loop_update_timer(loop, idle_timer_, &interval, &interval, false);
+    }
 }
 
 void PipeWirePlayer::uninitPipewire()
 {
+    if (idle_timer_)
+    {
+        pw_loop_destroy_source(pw_main_loop_get_loop(pw_main_loop_), idle_timer_);
+        idle_timer_ = nullptr;
+    }
+
     if (pw_stream_)
     {
         pw_stream_disconnect(pw_stream_);
