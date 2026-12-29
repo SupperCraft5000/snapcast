@@ -32,9 +32,11 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 
 namespace player
 {
@@ -89,6 +91,8 @@ private:
     struct pw_stream_events stream_events_;
 
     std::optional<std::chrono::milliseconds> node_latency_;
+    /// user defined properties of the stream
+    std::map<std::string, std::string> properties_;
 
     /// suspend the stream if there was no chunk for this time, 0 = never
     std::chrono::milliseconds idle_threshold_{5000};

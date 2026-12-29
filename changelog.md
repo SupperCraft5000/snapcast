@@ -16,6 +16,7 @@
 - Client: Suspend the PipeWire stream if there is no audio, option `idle_threshold_ms` for PipeWire and PulseAudio (PR #1526)
 - Server: TCP streams can read packed 24 bit samples, option `packed_s24le` (Issue #1518, PR #1532)
 - Server: Add option `silence_threshold` to configure the detection of silence separately from `idle_threshold` (PR #1291)
+- Client: Add option `property` to set properties of the PipeWire stream (Issue #1456, PR #1511)
 
 ### Bugfixes
 
