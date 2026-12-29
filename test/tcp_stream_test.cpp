@@ -151,6 +151,31 @@ TEST_CASE("TCP replacement discards a partial chunk and survives EOF", "[tcp]")
     REQUIRE(std::all_of(f.listener.chunks.back().begin(), f.listener.chunks.back().end(), [](char value) { return value == 3; }));
 }
 
+TEST_CASE("Silence switches the stream to idle after silence_threshold", "[tcp]")
+{
+    // Sends 20 ms of audio, followed by 60 ms of silence, and returns the state after the last chunk has been read
+    auto state_after_silence = [](const std::string& params)
+    {
+        Fixture f("0", "44100:16:2" + params);
+        auto sender = f.connect();
+        f.send(sender, 1);
+        f.send(sender, 0, 3528 * 3);
+        for (int n = 0; (n < 200) && (f.listener.chunks.size() < 4); ++n)
+            f.pump(2ms);
+        REQUIRE(f.listener.chunks.size() == 4);
+        return f.source->getState();
+    };
+
+    // The default is the idle_threshold
+    REQUIRE(state_after_silence("&idle_threshold=1000") == streamreader::ReaderState::kPlaying);
+    REQUIRE(state_after_silence("&idle_threshold=60") == streamreader::ReaderState::kIdle);
+    // Both can be configured independently
+    REQUIRE(state_after_silence("&idle_threshold=1000&silence_threshold=60") == streamreader::ReaderState::kIdle);
+    REQUIRE(state_after_silence("&idle_threshold=60&silence_threshold=1000") == streamreader::ReaderState::kPlaying);
+    // Silence is not detected
+    REQUIRE(state_after_silence("&idle_threshold=60&silence_threshold=-1") == streamreader::ReaderState::kPlaying);
+}
+
 TEST_CASE("Stopping TCP cancels acceptance and pending handlers", "[tcp]")
 {
     Fixture f;

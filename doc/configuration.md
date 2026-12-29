@@ -38,6 +38,11 @@ Supported parameters for all source types:
 - `controlscript`: Script to control the stream source and read and provide meta data, see [stream_plugin.md](json_rpc_api/stream_plugin.md)
 - `controlscriptparams`: Control script command line arguments, must be url-encoded (use `%20` instead of a space " "), e.g. `--mopidy-host=192.168.42.23%20--debug`
 
+Additional parameters for the types `pipe`, `librespot`, `airplay`, `file`, `process` and `tcp`:
+
+- `idle_threshold`: switch the stream state to idle if there is no data for `idle_threshold` milliseconds (default: 100)
+- `silence_threshold`: switch the stream state to idle after `silence_threshold` milliseconds of silence (default: the value of `idle_threshold`), `-1`: never. Use a higher value if a [meta](#meta) stream switches to another source during quiet passages or between two tracks
+
 Available audio source types are:
 
 ### pipe
