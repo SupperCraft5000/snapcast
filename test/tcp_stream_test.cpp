@@ -18,9 +18,13 @@
 
 #include "server/streamreader/tcp_stream.hpp"
 
+#include "common/snap_exception.hpp"
+
 #include <algorithm>
 #include <boost/asio/write.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <cstring>
 #include <vector>
 #if defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__)
 #include <netinet/tcp.h>
@@ -72,12 +76,12 @@ struct Fixture
     std::shared_ptr<TestStream> source;
     unsigned short port;
 
-    Fixture(const std::string& keepalive = "0")
+    Fixture(const std::string& keepalive = "0", const std::string& format = "44100:16:2")
     {
         tcp::acceptor reservation(io, tcp::endpoint(tcp::v4(), 0));
         port = reservation.local_endpoint().port();
         reservation.close();
-        StreamUri uri("tcp://127.0.0.1:" + std::to_string(port) + "?name=test&codec=pcm&sampleformat=44100:16:2&keepalive=" + keepalive);
+        StreamUri uri("tcp://127.0.0.1:" + std::to_string(port) + "?name=test&codec=pcm&sampleformat=" + format + "&keepalive=" + keepalive);
         source = std::make_shared<TestStream>(&listener, io, ServerSettings{}, uri, streamreader::PcmStream::Source::config);
         source->start();
     }
@@ -159,6 +163,50 @@ TEST_CASE("Stopping TCP cancels acceptance and pending handlers", "[tcp]")
     f.pump(150ms);
     // Only the fixture retains the source; no I/O handler and no encoder callback should.
     REQUIRE(f.source.use_count() == 1);
+}
+
+TEST_CASE("TCP converts packed 24 bit samples", "[tcp]")
+{
+    Fixture f("0", "44100:24:2&packed_s24le=true");
+    auto sender = f.connect();
+    // 20 ms: 882 frames, 2 channels, 3 bytes. The left samples are positive, the right ones negative.
+    std::vector<char> data;
+    for (size_t frame = 0; frame < 882 * 2; ++frame)
+        for (unsigned char byte : {0x56, 0x34, 0x12, 0x01, 0x00, 0x80})
+            data.push_back(static_cast<char>(byte));
+    boost::asio::write(sender, boost::asio::buffer(data));
+    f.pump(60ms);
+
+    REQUIRE(f.listener.chunks.size() == 2);
+    for (const auto& chunk : f.listener.chunks)
+    {
+        REQUIRE(chunk.size() == 882 * 2 * 4);
+        std::vector<int32_t> samples(882 * 2);
+        std::memcpy(samples.data(), chunk.data(), chunk.size());
+        for (size_t n = 0; n < samples.size(); n += 2)
+        {
+            REQUIRE(samples[n] == 0x123456);
+            REQUIRE(samples[n + 1] == -0x7FFFFF);
+        }
+    }
+}
+
+TEST_CASE("TCP reads 24 bit samples with 4 bytes by default", "[tcp]")
+{
+    Fixture f("0", "44100:24:2");
+    auto sender = f.connect();
+    f.send(sender, 1, 882 * 2 * 4);
+    f.pump(5ms);
+    REQUIRE(f.listener.chunks.size() == 1);
+    REQUIRE(f.listener.chunks.front() == std::vector<char>(882 * 2 * 4, 1));
+}
+
+TEST_CASE("Packed 24 bit requires a matching sample format", "[tcp]")
+{
+    boost::asio::io_context io;
+    Listener listener;
+    StreamUri uri("tcp://127.0.0.1:0?name=test&codec=pcm&sampleformat=44100:16:2&packed_s24le=true");
+    REQUIRE_THROWS_AS(TestStream(&listener, io, ServerSettings{}, uri, streamreader::PcmStream::Source::config), SnapException);
 }
 
 TEST_CASE("TCP keepalive is configurable in both modes", "[tcp]")
