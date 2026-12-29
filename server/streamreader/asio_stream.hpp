@@ -64,6 +64,10 @@ protected:
     virtual void on_connect();
     /// read from asio stream
     virtual void do_read();
+    /// @return number of bytes to read from the stream for one chunk
+    virtual size_t readSize() const;
+    /// Copy the \p buffer with the data read from the stream into the chunk
+    virtual void fillChunk(const std::vector<char>& buffer);
     /// Start a timer that will change the stream state to idle after \p duration
     void check_state(const std::chrono::steady_clock::duration& duration);
 
@@ -93,8 +97,12 @@ protected:
 
     /// duration of the current silence period
     std::chrono::microseconds silence_{0ms};
-    /// silence duration before switching the stream to idle
+    /// duration without any data before switching the stream to idle
     std::chrono::milliseconds idle_threshold_;
+    /// silence duration before switching the stream to idle
+    std::chrono::milliseconds idle_silence_;
+    /// switch the stream to idle if there is only silence
+    bool detect_silence_;
 };
 
 
@@ -126,6 +134,9 @@ AsioStream<ReadStream>::AsioStream(PcmStream::Listener* pcmListener, boost::asio
                              << ", size: " << chunk_->payloadSize << "\n";
 
     idle_threshold_ = std::chrono::milliseconds(std::max(cpt::stoi(uri_.getQuery("idle_threshold", "100")), 10));
+    const int idle_silence = cpt::stoi(uri_.getQuery("silence_threshold", cpt::to_string(idle_threshold_.count())));
+    detect_silence_ = (idle_silence >= 0);
+    idle_silence_ = std::chrono::milliseconds(std::max(idle_silence, 10));
 
     buffer_ms_ = 50;
 
@@ -189,11 +200,25 @@ void AsioStream<ReadStream>::on_connect()
     ++generation_;
     read_timer_.cancel();
     state_timer_.cancel();
-    read_buffer_ = std::make_shared<std::vector<char>>(chunk_->payloadSize);
+    read_buffer_ = std::make_shared<std::vector<char>>(readSize());
     silence_ = 0ms;
     first_ = true;
     tvEncodedChunk_ = std::chrono::steady_clock::now();
     do_read();
+}
+
+
+template <typename ReadStream>
+size_t AsioStream<ReadStream>::readSize() const
+{
+    return chunk_->payloadSize;
+}
+
+
+template <typename ReadStream>
+void AsioStream<ReadStream>::fillChunk(const std::vector<char>& buffer)
+{
+    std::memcpy(chunk_->payload, buffer.data(), buffer.size());
 }
 
 
@@ -232,17 +257,17 @@ void AsioStream<ReadStream>::do_read()
             return;
         }
 
-        std::memcpy(chunk_->payload, buffer->data(), length);
+        fillChunk(*buffer);
         lastException_.clear();
 
-        if (isSilent(*chunk_))
+        if (detect_silence_ && isSilent(*chunk_))
         {
             silence_ += chunk_->duration<std::chrono::microseconds>();
-            if (silence_ >= idle_threshold_)
+            if (silence_ >= idle_silence_)
             {
                 setState(ReaderState::kIdle);
                 // Avoid overflow
-                silence_ = idle_threshold_;
+                silence_ = idle_silence_;
             }
         }
         else

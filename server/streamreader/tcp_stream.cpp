@@ -56,6 +56,10 @@ TcpStream::TcpStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
     if (keepalive_idle_ < 0)
         throw SnapException("keepalive must be non-negative (seconds)");
 
+    packed_s24le_ = (uri_.getQuery("packed_s24le", "false") == "true");
+    if (packed_s24le_ && (sampleFormat_.bits() != 24))
+        throw SnapException("packed_s24le requires a sampleformat with 24 bits, configured: " + sampleFormat_.toString());
+
     auto mode = uri_.getQuery("mode", "server");
     if (mode == "server")
         is_server_ = true;
@@ -153,6 +157,34 @@ void TcpStream::disconnect()
     if (!active_ && acceptor_)
         acceptor_->cancel();
     AsioStream<tcp::socket>::disconnect();
+}
+
+
+size_t TcpStream::readSize() const
+{
+    if (packed_s24le_)
+        return static_cast<size_t>(chunk_->payloadSize) / 4 * 3;
+    return AsioStream<tcp::socket>::readSize();
+}
+
+
+void TcpStream::fillChunk(const std::vector<char>& buffer)
+{
+    if (!packed_s24le_)
+    {
+        AsioStream<tcp::socket>::fillChunk(buffer);
+        return;
+    }
+
+    // Snapcast uses 4 bytes for a 24 bit sample, the highest one is the sign extension
+    char* dst = chunk_->payload;
+    for (size_t src = 0; src + 2 < buffer.size(); src += 3)
+    {
+        *dst++ = buffer[src];
+        *dst++ = buffer[src + 1];
+        *dst++ = buffer[src + 2];
+        *dst++ = ((static_cast<unsigned char>(buffer[src + 2]) & 0x80) != 0) ? static_cast<char>(0xFF) : 0;
+    }
 }
 
 
