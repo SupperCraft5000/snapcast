@@ -28,6 +28,7 @@
 
 // standard headers
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -75,7 +76,13 @@ private:
     bool getHardwareVolume(Volume& volume) override;
     void setHardwareVolume(const Volume& volume) override;
 
-    void waitForEvent();
+    /// @return the poll descriptors of the mixer control
+    std::vector<pollfd> getPollDescriptors() const;
+    /// Read all pending events of the mixer control
+    /// @return number of changed elements or a negative error code
+    int readEvents();
+    /// Wait for mixer events on @p descriptor
+    void waitForEvent(const std::shared_ptr<boost::asio::posix::stream_descriptor>& descriptor);
 
     bool unsigned_8bit_ = false;
     snd_pcm_t* handle_;
@@ -86,10 +93,10 @@ private:
     std::string mixer_name_;
     std::string mixer_device_;
 
-    std::unique_ptr<pollfd, std::function<void(pollfd*)>> fd_;
     std::vector<char> buffer_;
     snd_pcm_uframes_t frames_;
-    boost::asio::posix::stream_descriptor sd_;
+    /// copies of the readable poll descriptors of ctl_
+    std::vector<std::shared_ptr<boost::asio::posix::stream_descriptor>> descriptors_;
     std::chrono::time_point<std::chrono::steady_clock> last_change_;
     std::recursive_mutex rec_mutex_;
     boost::asio::steady_timer timer_;
