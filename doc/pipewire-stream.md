@@ -104,9 +104,9 @@ Pulseaudio clients like the `pavucontrol` UI can also be used.
 
 ## Pauses and lost connections
 
-The node of the stream stays active if there is no audio, so that players keep their connection to it when they are paused or skip to another track. After a gap of more than 500 ms the time of the stream is reset.
+The node of the stream is not paused if there is no audio, so that players keep their connection to it when they are paused or skip to another track. After a gap of more than 500 ms the time of the stream is reset. Without any data the stream is set to idle after 500 ms, or after `idle_threshold` if it is longer.
 
-If the connection to PipeWire is lost, e.g. because PipeWire is restarted, the stream tries to reconnect every second. PipeWire must still be running when Snapserver starts.
+If the connection to PipeWire is lost, e.g. because PipeWire is restarted, the stream tries to reconnect after 1 second. The time is doubled after every failed attempt, up to 10 seconds. PipeWire must still be running when Snapserver starts.
 
 ## Replacing pw-record
 

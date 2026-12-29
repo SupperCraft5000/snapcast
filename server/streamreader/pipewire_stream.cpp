@@ -49,8 +49,9 @@ namespace streamreader
 static constexpr auto LOG_TAG = "PipeWireStream";
 /// Longest time between two buffers that is still considered as continuous audio
 static constexpr auto MAX_GAP = 500ms;
-/// Time to wait before connecting to PipeWire again
-static constexpr auto RECONNECT_INTERVAL = 1s;
+/// Time to wait before connecting to PipeWire again, doubled after every failed attempt
+static constexpr auto MIN_RECONNECT_INTERVAL = 1s;
+static constexpr auto MAX_RECONNECT_INTERVAL = 10s;
 
 #ifdef __clang__
 #pragma GCC diagnostic push
@@ -77,7 +78,8 @@ spa_audio_format sampleFormatToPipeWire(const SampleFormat& format)
 PipeWireStream::PipeWireStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                                PcmStream::Source source)
     : PcmStream(pcmListener, ioc, server_settings, uri, source), pw_main_loop_(nullptr), pw_context_(nullptr), pw_core_(nullptr), pw_stream_(nullptr),
-      first_(true), silence_(0us), stream_state_(PW_STREAM_STATE_UNCONNECTED), running_(false), reconnect_timer_(strand_)
+      first_(true), silence_(0us), stream_state_(PW_STREAM_STATE_UNCONNECTED), running_(false), state_timer_(strand_), reconnect_timer_(strand_),
+      reconnect_interval_(MIN_RECONNECT_INTERVAL)
 {
     // Parse URI parameters
     target_device_ = uri_.getQuery("target", "");
@@ -137,6 +139,7 @@ void PipeWireStream::on_state_changed(void* userdata, enum pw_stream_state old, 
             break;
         case PW_STREAM_STATE_STREAMING:
             LOG(INFO, LOG_TAG) << "Stream is now streaming\n";
+            stream->streaming_ = true;
             break;
         case PW_STREAM_STATE_PAUSED:
             LOG(INFO, LOG_TAG) << "Stream paused\n";
@@ -264,7 +267,10 @@ void PipeWireStream::processAudio()
                 boost::asio::post(strand_, [this, me = weak_from_this(), chunk = *chunk_]() mutable
                 {
                     if (auto self = me.lock())
+                    {
+                        checkState();
                         chunkRead(chunk);
+                    }
                 });
             }
         }
@@ -279,6 +285,22 @@ void PipeWireStream::paused()
         return;
 
     setState(ReaderState::kIdle);
+}
+
+void PipeWireStream::checkState()
+{
+    // The node is not paused if there is no audio, so there is neither a state change nor silent data
+    // if PipeWire stops processing the node. Restarted with every chunk.
+    state_timer_.expires_after(std::max<std::chrono::milliseconds>(idle_threshold_, MAX_GAP));
+    state_timer_.async_wait([this, me = weak_from_this()](const boost::system::error_code& ec)
+    {
+        auto self = me.lock();
+        if (!self || ec || !active_ || (state_ != ReaderState::kPlaying))
+            return;
+
+        LOG(INFO, LOG_TAG) << "No data in stream '" << getName() << "', switching to idle\n";
+        setState(ReaderState::kIdle);
+    });
 }
 
 void PipeWireStream::on_core_info(void* userdata, const struct pw_core_info* info)
@@ -315,7 +337,13 @@ void PipeWireStream::scheduleReconnect()
             return;
 
         setState(ReaderState::kIdle);
-        reconnect_timer_.expires_after(RECONNECT_INTERVAL);
+        // Creating the stream can succeed although it fails later, so only start over if it has been streaming
+        if (streaming_.exchange(false))
+        {
+            reconnect_interval_ = MIN_RECONNECT_INTERVAL;
+            last_error_.clear();
+        }
+        reconnect_timer_.expires_after(reconnect_interval_);
         reconnect_timer_.async_wait([this, me](const boost::system::error_code& ec)
         {
             auto self = me.lock();
@@ -331,6 +359,7 @@ void PipeWireStream::reconnect()
     if (!active_ || running_)
         return;
 
+    reconnect_interval_ = std::min<std::chrono::seconds>(reconnect_interval_ * 2, MAX_RECONNECT_INTERVAL);
     if (pw_thread_.joinable())
         pw_thread_.join();
     uninitPipeWire();
@@ -339,7 +368,6 @@ void PipeWireStream::reconnect()
     {
         initPipeWire();
         run();
-        last_error_.clear();
         LOG(NOTICE, LOG_TAG) << "Stream '" << getName() << "' reconnected\n";
     }
     catch (const std::exception& e)

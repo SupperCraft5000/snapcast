@@ -82,6 +82,8 @@ private:
     void processAudio();
     /// Set the stream to idle
     void paused();
+    /// Set the stream to idle if there is no further data
+    void checkState();
 
     // PipeWire structures
     struct pw_main_loop* pw_main_loop_;
@@ -123,7 +125,13 @@ private:
 
     /// protects the PipeWire structures and the thread, if the stream is stopped while it reconnects
     std::mutex connection_mutex_;
+    /// sets the stream to idle if there is no data
+    boost::asio::steady_timer state_timer_;
     boost::asio::steady_timer reconnect_timer_;
+    /// time to wait before the next attempt to reconnect
+    std::chrono::seconds reconnect_interval_;
+    /// the stream has been streaming since the last attempt to reconnect
+    std::atomic<bool> streaming_{false};
     /// last error while reconnecting
     std::string last_error_;
 };
