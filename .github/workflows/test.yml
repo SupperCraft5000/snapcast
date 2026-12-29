@@ -49,7 +49,8 @@ jobs:
           apt-get update
           apt-get install -yq --no-install-recommends ca-certificates wget bzip2 git build-essential ccache cmake pkg-config python3 openssl \
             libasound2-dev libasound2-plugins alsa-utils libsoxr-dev libvorbis-dev libflac-dev libopus-dev libpulse-dev \
-            libavahi-client-dev libexpat1-dev libssl-dev libpipewire-0.3-dev
+            libavahi-client-dev libexpat1-dev libssl-dev libpipewire-0.3-dev \
+            pulseaudio pulseaudio-utils
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
         with:
@@ -92,6 +93,12 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=0
         run: python3 test/stream_removal_test.py ./bin/snapserver
+      - name: Volume with PulseAudio
+        if: matrix.sanitizer == 'asan'
+        timeout-minutes: 5
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: python3 test/pulse_volume_test.py ./bin/snapserver ./bin/snapclient
       - name: Closed and reset control connections
         if: matrix.sanitizer == 'asan'
         timeout-minutes: 5
