@@ -36,6 +36,7 @@
 // standard headers
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstring>
 #include <memory>
 
@@ -46,6 +47,10 @@ namespace streamreader
 {
 
 static constexpr auto LOG_TAG = "PipeWireStream";
+/// Longest time between two buffers that is still considered as continuous audio
+static constexpr auto MAX_GAP = 500ms;
+/// Time to wait before connecting to PipeWire again
+static constexpr auto RECONNECT_INTERVAL = 1s;
 
 #ifdef __clang__
 #pragma GCC diagnostic push
@@ -72,7 +77,7 @@ spa_audio_format sampleFormatToPipeWire(const SampleFormat& format)
 PipeWireStream::PipeWireStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                                PcmStream::Source source)
     : PcmStream(pcmListener, ioc, server_settings, uri, source), pw_main_loop_(nullptr), pw_context_(nullptr), pw_core_(nullptr), pw_stream_(nullptr),
-      first_(true), silence_(0us), stream_state_(PW_STREAM_STATE_UNCONNECTED), running_(false)
+      first_(true), silence_(0us), stream_state_(PW_STREAM_STATE_UNCONNECTED), running_(false), reconnect_timer_(strand_)
 {
     // Parse URI parameters
     target_device_ = uri_.getQuery("target", "");
@@ -128,6 +133,7 @@ void PipeWireStream::on_state_changed(void* userdata, enum pw_stream_state old, 
             stream->running_ = false;
             if (stream->pw_main_loop_)
                 pw_main_loop_quit(stream->pw_main_loop_);
+            stream->scheduleReconnect();
             break;
         case PW_STREAM_STATE_STREAMING:
             LOG(INFO, LOG_TAG) << "Stream is now streaming\n";
@@ -204,9 +210,21 @@ void PipeWireStream::processAudio()
 
     auto* data = static_cast<uint8_t*>(d->data) + offset;
 
+    // The timestamps are only valid for continuous data, start over after a gap, e.g. if the player was paused
+    const auto now = std::chrono::steady_clock::now();
+    const bool gap = !first_ && (now - last_process_time_ > MAX_GAP);
+    last_process_time_ = now;
+    if (gap)
+    {
+        LOG(INFO, LOG_TAG) << "Gap detected, resetting the stream time\n";
+        first_ = true;
+    }
+
     // Process data in chunks
     {
         std::lock_guard<std::mutex> lock(buffer_mutex_);
+        if (gap)
+            temp_buffer_.clear();
         temp_buffer_.insert(temp_buffer_.end(), data, data + size);
 
         // Process complete chunks
@@ -243,7 +261,11 @@ void PipeWireStream::processAudio()
                 }
 
                 // Post to the strand to ensure thread safety
-                boost::asio::post(strand_, [this, chunk = *chunk_]() mutable { chunkRead(chunk); });
+                boost::asio::post(strand_, [this, me = weak_from_this(), chunk = *chunk_]() mutable
+                {
+                    if (auto self = me.lock())
+                        chunkRead(chunk);
+                });
             }
         }
     }
@@ -276,7 +298,66 @@ void PipeWireStream::on_core_error(void* userdata, uint32_t id, int seq, int res
         stream->running_ = false;
         if (stream->pw_main_loop_)
             pw_main_loop_quit(stream->pw_main_loop_);
+        stream->scheduleReconnect();
     }
+}
+
+void PipeWireStream::scheduleReconnect()
+{
+    if (!active_)
+        return;
+
+    // Called from the PipeWire thread, which must not tear down its own main loop
+    boost::asio::post(strand_, [this, me = weak_from_this()]
+    {
+        auto self = me.lock();
+        if (!self || !active_ || running_)
+            return;
+
+        setState(ReaderState::kIdle);
+        reconnect_timer_.expires_after(RECONNECT_INTERVAL);
+        reconnect_timer_.async_wait([this, me](const boost::system::error_code& ec)
+        {
+            auto self = me.lock();
+            if (self && !ec)
+                reconnect();
+        });
+    });
+}
+
+void PipeWireStream::reconnect()
+{
+    std::lock_guard<std::mutex> lock(connection_mutex_);
+    if (!active_ || running_)
+        return;
+
+    if (pw_thread_.joinable())
+        pw_thread_.join();
+    uninitPipeWire();
+
+    try
+    {
+        initPipeWire();
+        run();
+        last_error_.clear();
+        LOG(NOTICE, LOG_TAG) << "Stream '" << getName() << "' reconnected\n";
+    }
+    catch (const std::exception& e)
+    {
+        // Log the same error only once, it is repeated until PipeWire is available again
+        if (last_error_ != e.what())
+            LOG(ERROR, LOG_TAG) << "Failed to reconnect stream '" << getName() << "': " << e.what() << ", retrying\n";
+        last_error_ = e.what();
+        scheduleReconnect();
+    }
+}
+
+void PipeWireStream::run()
+{
+    first_ = true;
+    running_ = true;
+    // Run PipeWire main loop in a separate thread
+    pw_thread_ = std::thread([this]() { pw_main_loop_run(pw_main_loop_); });
 }
 
 void PipeWireStream::start()
@@ -284,31 +365,32 @@ void PipeWireStream::start()
     LOG(DEBUG, LOG_TAG) << "Start, sampleformat: " << sampleFormat_.toString() << "\n";
 
     initPipeWire();
-    first_ = true;
     tvEncodedChunk_ = std::chrono::steady_clock::now();
-    running_ = true;
     PcmStream::start();
-
-    // Run PipeWire main loop in a separate thread
-    pw_thread_ = std::thread([this]() { pw_main_loop_run(pw_main_loop_); });
+    run();
 }
 
 void PipeWireStream::cleanup()
 {
-    running_ = false;
-
-    if (pw_main_loop_)
+    // Don't reconnect anymore
+    active_ = false;
     {
-        pw_main_loop_quit(pw_main_loop_);
-    }
+        std::lock_guard<std::mutex> lock(connection_mutex_);
+        running_ = false;
 
-    if (pw_thread_.joinable())
-    {
-        pw_thread_.join();
-    }
+        if (pw_main_loop_)
+        {
+            pw_main_loop_quit(pw_main_loop_);
+        }
 
+        if (pw_thread_.joinable())
+        {
+            pw_thread_.join();
+        }
+
+        uninitPipeWire();
+    }
     PcmStream::stop();
-    uninitPipeWire();
 }
 
 void PipeWireStream::stop()
@@ -365,6 +447,11 @@ void PipeWireStream::initPipeWire()
     // Set up stream properties
     auto* props = pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Music", PW_KEY_APP_NAME, "Snapcast",
                                     PW_KEY_MEDIA_CLASS, "Audio/Sink", PW_KEY_NODE_NAME, stream_name_.c_str(), nullptr);
+
+    // Keep the node running if there is no audio, otherwise the session manager might
+    // connect the player to another sink, e.g. when it skips to the next track
+    pw_properties_set(props, PW_KEY_NODE_PAUSE_ON_IDLE, "false");
+    pw_properties_set(props, "session.suspend-timeout-seconds", "0");
 
     if (!target_device_.empty())
     {

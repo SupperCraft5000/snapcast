@@ -102,6 +102,12 @@ Pulseaudio clients like the `pavucontrol` UI can also be used.
 2. **Permission issues**: Ensure your user is in the `audio` group
 3. **High CPU usage**: Adjust buffer sizes in PipeWire configuration
 
+## Pauses and lost connections
+
+The node of the stream stays active if there is no audio, so that players keep their connection to it when they are paused or skip to another track. After a gap of more than 500 ms the time of the stream is reset.
+
+If the connection to PipeWire is lost, e.g. because PipeWire is restarted, the stream tries to reconnect every second. PipeWire must still be running when Snapserver starts.
+
 ## Replacing pw-record
 
 If you're currently using pw-record to capture audio into a FIFO, like:
