@@ -30,6 +30,7 @@
 #include <pulse/proplist.h>
 
 // standard headers
+#include <cmath>
 #include <iostream>
 
 
@@ -220,17 +221,24 @@ void PulsePlayer::worker()
 
 void PulsePlayer::setHardwareVolume(const Volume& volume)
 {
-    // if we're not connected to pulse, ignore the hardware volume change as the volume will be set upon reconnect
-    if (playstream_ == nullptr)
+    // if we're not connected to pulse, the volume will be set upon reconnect
+    volume_set_ = true;
+    if ((playstream_ == nullptr) || (pa_stream_get_state(playstream_) != PA_STREAM_READY))
         return;
 
     last_change_ = std::chrono::steady_clock::now();
+    const auto cvolume = toPulseVolume(volume.volume);
+    const auto idx = pa_stream_get_index(playstream_);
+    pa_context_set_sink_input_volume(pa_ctx_, idx, &cvolume, nullptr, nullptr);
+    pa_context_set_sink_input_mute(pa_ctx_, idx, volume.mute ? 1 : 0, nullptr, nullptr);
+}
+
+
+pa_cvolume PulsePlayer::toPulseVolume(double volume) const
+{
     pa_cvolume cvolume;
-    if (volume.mute)
-        pa_cvolume_set(&cvolume, stream_->getFormat().channels(), PA_VOLUME_MUTED);
-    else
-        pa_cvolume_set(&cvolume, stream_->getFormat().channels(), volume.volume * PA_VOLUME_NORM);
-    pa_context_set_sink_input_volume(pa_ctx_, pa_stream_get_index(playstream_), &cvolume, nullptr, nullptr);
+    pa_cvolume_set(&cvolume, stream_->getFormat().channels(), static_cast<pa_volume_t>(volume * PA_VOLUME_NORM));
+    return cvolume;
 }
 
 
@@ -246,6 +254,9 @@ bool PulsePlayer::getHardwareVolume(Volume& volume)
 
 void PulsePlayer::triggerVolumeUpdate()
 {
+    if ((playstream_ == nullptr) || (pa_stream_get_state(playstream_) != PA_STREAM_READY))
+        return;
+
     pa_context_get_sink_input_info(pa_ctx_, pa_stream_get_index(playstream_), [](pa_context* ctx, const pa_sink_input_info* info, int eol, void* userdata)
     {
         std::ignore = ctx;
@@ -253,10 +264,12 @@ void PulsePlayer::triggerVolumeUpdate()
         if (info != nullptr)
         {
             auto* self = static_cast<PulsePlayer*>(userdata);
-            self->volume_.volume = static_cast<double>(pa_cvolume_avg(&(info->volume))) / static_cast<double>(PA_VOLUME_NORM);
-            self->volume_.mute = (info->mute != 0);
-            LOG(DEBUG, LOG_TAG) << "Volume changed: " << self->volume_.volume << ", muted: " << self->volume_.mute << "\n";
+            Volume volume;
+            volume.volume = static_cast<double>(pa_cvolume_avg(&(info->volume))) / static_cast<double>(PA_VOLUME_NORM);
+            volume.mute = (info->mute != 0);
+            LOG(DEBUG, LOG_TAG) << "Volume changed: " << volume.volume << ", muted: " << volume.mute << "\n";
 
+            std::unique_lock<std::mutex> lock(self->mutex_);
             auto now = std::chrono::steady_clock::now();
             if (now - self->last_change_ < 1s)
             {
@@ -265,7 +278,14 @@ void PulsePlayer::triggerVolumeUpdate()
                                     << " ms => ignoring volume change\n";
                 return;
             }
-            self->notifyVolumeChange(self->volume_);
+            // Other properties of the sink input have changed, or it's the volume that was set by the server
+            if (self->volume_set_ && (volume.mute == self->volume_.mute) && (std::abs(volume.volume - self->volume_.volume) < 0.005))
+                return;
+            // Keep the volume, it's set again upon reconnect
+            self->volume_ = volume;
+            self->volume_set_ = true;
+            lock.unlock();
+            self->notifyVolumeChange(volume);
         }
     }, this);
 }
@@ -475,6 +495,19 @@ void PulsePlayer::connect()
             auto* self = static_cast<PulsePlayer*>(userdata);
             self->subscribeCallback(ctx, event_type, idx);
         }, this);
+
+        // Pulse servers restore the volume of the last connection, sometimes even if the stream is started with
+        // another one. Set the current volume again as soon as the stream is ready.
+        pa_stream_set_state_callback(playstream_, [](pa_stream* stream, void* userdata)
+        {
+            if (pa_stream_get_state(stream) != PA_STREAM_READY)
+                return;
+            auto* self = static_cast<PulsePlayer*>(userdata);
+            std::lock_guard<std::mutex> lock(self->mutex_);
+            if (self->volume_set_)
+                self->setHardwareVolume(self->volume_);
+        }, this);
+
         const auto mask = static_cast<pa_subscription_mask_t>(PA_SUBSCRIPTION_MASK_SINK_INPUT);
 
         pa_context_subscribe(pa_ctx_, mask, [](pa_context* ctx, int success, void* userdata)
@@ -510,15 +543,28 @@ void PulsePlayer::connect()
     if (settings_.pcm_device.name != DEFAULT_DEVICE)
         device = settings_.pcm_device.name.c_str();
 
+    // Start with the current volume. It's not known yet on the first start, "setVolume" is called afterwards
+    int volume_flags = 0;
+    pa_cvolume cvolume;
+    const pa_cvolume* start_volume = nullptr;
+    if ((settings_.mixer.mode == ClientSettings::Mixer::Mode::hardware) && volume_set_)
+    {
+        cvolume = toPulseVolume(volume_.volume);
+        start_volume = &cvolume;
+        volume_flags = volume_.mute ? PA_STREAM_START_MUTED : PA_STREAM_START_UNMUTED;
+    }
+
     // NOLINTBEGIN
     int result = pa_stream_connect_playback(
-        playstream_, device, &bufattr_, static_cast<pa_stream_flags>(PA_STREAM_INTERPOLATE_TIMING | PA_STREAM_ADJUST_LATENCY | PA_STREAM_AUTO_TIMING_UPDATE),
-        nullptr, nullptr);
+        playstream_, device, &bufattr_,
+        static_cast<pa_stream_flags>(PA_STREAM_INTERPOLATE_TIMING | PA_STREAM_ADJUST_LATENCY | PA_STREAM_AUTO_TIMING_UPDATE | volume_flags), start_volume,
+        nullptr);
     if (result < 0)
     {
         // Old pulse audio servers don't like the ADJUST_LATENCY flag, so retry without that
         result = pa_stream_connect_playback(playstream_, device, &bufattr_,
-                                            static_cast<pa_stream_flags>(PA_STREAM_INTERPOLATE_TIMING | PA_STREAM_AUTO_TIMING_UPDATE), nullptr, nullptr);
+                                            static_cast<pa_stream_flags>(PA_STREAM_INTERPOLATE_TIMING | PA_STREAM_AUTO_TIMING_UPDATE | volume_flags),
+                                            start_volume, nullptr);
     }
     // NOLINTEND
     if (result < 0)
