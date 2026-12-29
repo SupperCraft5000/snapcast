@@ -93,8 +93,12 @@ protected:
 
     /// duration of the current silence period
     std::chrono::microseconds silence_{0ms};
-    /// silence duration before switching the stream to idle
+    /// duration without any data before switching the stream to idle
     std::chrono::milliseconds idle_threshold_;
+    /// silence duration before switching the stream to idle
+    std::chrono::milliseconds idle_silence_;
+    /// switch the stream to idle if there is only silence
+    bool detect_silence_;
 };
 
 
@@ -126,6 +130,9 @@ AsioStream<ReadStream>::AsioStream(PcmStream::Listener* pcmListener, boost::asio
                              << ", size: " << chunk_->payloadSize << "\n";
 
     idle_threshold_ = std::chrono::milliseconds(std::max(cpt::stoi(uri_.getQuery("idle_threshold", "100")), 10));
+    const int idle_silence = cpt::stoi(uri_.getQuery("silence_threshold", cpt::to_string(idle_threshold_.count())));
+    detect_silence_ = (idle_silence >= 0);
+    idle_silence_ = std::chrono::milliseconds(std::max(idle_silence, 10));
 
     buffer_ms_ = 50;
 
@@ -235,14 +242,14 @@ void AsioStream<ReadStream>::do_read()
         std::memcpy(chunk_->payload, buffer->data(), length);
         lastException_.clear();
 
-        if (isSilent(*chunk_))
+        if (detect_silence_ && isSilent(*chunk_))
         {
             silence_ += chunk_->duration<std::chrono::microseconds>();
-            if (silence_ >= idle_threshold_)
+            if (silence_ >= idle_silence_)
             {
                 setState(ReaderState::kIdle);
                 // Avoid overflow
-                silence_ = idle_threshold_;
+                silence_ = idle_silence_;
             }
         }
         else

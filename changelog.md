@@ -13,6 +13,7 @@
 - Server: Rename streams with `Stream.SetName`, the display name is saved in `server.json`
 - Server: `meta_mpd.py`: add option `--partition` (Issue #1522, PR #1525)
 - Server: `meta_mpd.py`: prefer album art from MPD (Issue #1529)
+- Server: Add option `silence_threshold` to configure the detection of silence separately from `idle_threshold` (PR #1291)
 
 ### Bugfixes
 
