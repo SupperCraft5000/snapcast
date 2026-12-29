@@ -4,10 +4,15 @@
 #include "client/time_provider.hpp"
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <cerrno>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <functional>
+#include <poll.h>
+#include <sys/socket.h>
 #include <thread>
+#include <unistd.h>
 
 using namespace std::chrono_literals;
 
@@ -24,6 +29,14 @@ const char* pending_data = nullptr;
 snd_pcm_uframes_t remaining = 0;
 int partial_stage = 0;
 
+// Mixer control with several poll descriptors
+std::atomic<int> ctl_opens{0}, ctl_bad_closes{0}, ctl_dispatched{0};
+std::atomic<int> ctl_read_fd{-1}, ctl_write_fd{-1};
+std::atomic<long> mixer_volume{0};
+std::atomic<int> mixer_switch{1};
+int fake_handle = 0;
+constexpr unsigned int CTL_DESCRIPTORS = 4;
+
 bool eventually(const std::function<bool()>& condition, std::chrono::milliseconds timeout = 2s)
 {
     const auto end = std::chrono::steady_clock::now() + timeout;
@@ -39,7 +52,8 @@ struct Fixture
     std::shared_ptr<Stream> stream;
     std::unique_ptr<player::AlsaPlayer> player;
 
-    explicit Fixture(uint16_t bits = 16, uint32_t rate = 48000, uint16_t channels = 2)
+    explicit Fixture(uint16_t bits = 16, uint32_t rate = 48000, uint16_t channels = 2,
+                     ClientSettings::Mixer::Mode mixer = ClientSettings::Mixer::Mode::none)
         : format(rate, bits, channels), stream(std::make_shared<Stream>(format, format))
     {
         force_unsigned = bits == 8;
@@ -53,7 +67,7 @@ struct Fixture
         ClientSettings::Player settings;
         settings.player_name = "alsa";
         settings.pcm_device.name = "null";
-        settings.mixer.mode = ClientSettings::Mixer::Mode::none;
+        settings.mixer.mode = mixer;
         stream->setBufferLen(100);
         player = std::make_unique<player::AlsaPlayer>(context, settings, stream);
         player->start();
@@ -157,6 +171,124 @@ extern "C"
             }
         }
         return __real_snd_pcm_writei(pcm, data, frames);
+    }
+
+    int __wrap_snd_ctl_open(snd_ctl_t** ctl, const char*, int mode)
+    {
+        // Events are read until there are no more, this must not block
+        if (!(mode & SND_CTL_NONBLOCK))
+            return -EINVAL;
+        int fds[2];
+        if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0)
+            return -errno;
+        ctl_read_fd = fds[0];
+        ctl_write_fd = fds[1];
+        *ctl = reinterpret_cast<snd_ctl_t*>(&fake_handle);
+        ++ctl_opens;
+        return 0;
+    }
+    int __wrap_snd_ctl_close(snd_ctl_t*)
+    {
+        // Fails if the player has closed a descriptor that belongs to ALSA
+        if (close(ctl_read_fd.exchange(-1)) != 0)
+            ++ctl_bad_closes;
+        if (close(ctl_write_fd.exchange(-1)) != 0)
+            ++ctl_bad_closes;
+        return 0;
+    }
+    int __wrap_snd_ctl_subscribe_events(snd_ctl_t*, int)
+    {
+        return 0;
+    }
+    int __wrap_snd_ctl_poll_descriptors_count(snd_ctl_t*)
+    {
+        return CTL_DESCRIPTORS;
+    }
+    int __wrap_snd_ctl_poll_descriptors(snd_ctl_t*, struct pollfd* fds, unsigned int space)
+    {
+        if (space < CTL_DESCRIPTORS)
+            return -EINVAL;
+        const int fd = ctl_read_fd;
+        fds[0] = {fd, 0, 0};       // only errors
+        fds[1] = {-1, POLLOUT, 0}; // not in use
+        fds[2] = {fd, POLLIN, 0};
+        fds[3] = {fd, POLLIN, 0}; // listed twice
+        return CTL_DESCRIPTORS;
+    }
+    int __wrap_snd_ctl_poll_descriptors_revents(snd_ctl_t*, struct pollfd* fds, unsigned int count, unsigned short* revents)
+    {
+        *revents = 0;
+        for (unsigned int i = 0; i < count; ++i)
+            *revents |= fds[i].revents;
+        if (*revents & POLLIN)
+            ++ctl_dispatched;
+        return 0;
+    }
+    int __wrap_snd_ctl_read(snd_ctl_t*, snd_ctl_event_t*)
+    {
+        // The event is zero-initialized: SND_CTL_EVENT_ELEM
+        char byte;
+        return recv(ctl_read_fd, &byte, 1, MSG_DONTWAIT) == 1 ? 1 : -EAGAIN;
+    }
+
+    int __wrap_snd_mixer_open(snd_mixer_t** mixer, int)
+    {
+        *mixer = reinterpret_cast<snd_mixer_t*>(&fake_handle);
+        return 0;
+    }
+    int __wrap_snd_mixer_close(snd_mixer_t*)
+    {
+        return 0;
+    }
+    int __wrap_snd_mixer_attach(snd_mixer_t*, const char*)
+    {
+        return 0;
+    }
+    int __wrap_snd_mixer_selem_register(snd_mixer_t*, struct snd_mixer_selem_regopt*, snd_mixer_class_t**)
+    {
+        return 0;
+    }
+    int __wrap_snd_mixer_load(snd_mixer_t*)
+    {
+        return 0;
+    }
+    snd_mixer_elem_t* __wrap_snd_mixer_find_selem(snd_mixer_t*, const snd_mixer_selem_id_t*)
+    {
+        return reinterpret_cast<snd_mixer_elem_t*>(&fake_handle);
+    }
+    int __wrap_snd_mixer_handle_events(snd_mixer_t*)
+    {
+        return 0;
+    }
+    int __wrap_snd_mixer_selem_set_playback_switch_all(snd_mixer_elem_t*, int value)
+    {
+        mixer_switch = value;
+        return 0;
+    }
+    int __wrap_snd_mixer_selem_get_playback_switch(snd_mixer_elem_t*, snd_mixer_selem_channel_id_t, int* value)
+    {
+        *value = mixer_switch;
+        return 0;
+    }
+    int __wrap_snd_mixer_selem_get_playback_dB_range(snd_mixer_elem_t*, long*, long*)
+    {
+        return -EINVAL;
+    }
+    int __wrap_snd_mixer_selem_get_playback_volume_range(snd_mixer_elem_t*, long* min, long* max)
+    {
+        *min = 0;
+        *max = 100;
+        return 0;
+    }
+    int __wrap_snd_mixer_selem_set_playback_volume_all(snd_mixer_elem_t*, long value)
+    {
+        mixer_volume = value;
+        return 0;
+    }
+    int __wrap_snd_mixer_selem_get_playback_volume(snd_mixer_elem_t*, snd_mixer_selem_channel_id_t, long* value)
+    {
+        *value = mixer_volume;
+        return 0;
     }
 }
 
@@ -283,4 +415,54 @@ TEST_CASE("ALSA can stop and restart with announcement sample formats", "[alsa]"
         music.feed();
         REQUIRE(eventually([] { return audio_writes > 0; }));
     }
+}
+
+TEST_CASE("ALSA reports volume changes of a mixer with several poll descriptors", "[alsa]")
+{
+    ctl_opens = ctl_bad_closes = ctl_dispatched = 0;
+    {
+        Fixture f(16, 48000, 2, ClientSettings::Mixer::Mode::hardware);
+        REQUIRE(ctl_opens == 1);
+
+        int changes = 0;
+        player::Player::Volume reported;
+        f.player->setVolumeCallback([&](const player::Player::Volume& volume)
+        {
+            reported = volume;
+            ++changes;
+        });
+        // Change the volume on the device and wait for the notification
+        auto change = [&](long volume)
+        {
+            const auto before = changes;
+            mixer_volume = volume;
+            REQUIRE(send(ctl_write_fd, "x", 1, MSG_NOSIGNAL) == 1);
+            REQUIRE(eventually([&]
+            {
+                f.context.restart();
+                f.context.run_for(10ms);
+                return changes > before;
+            }));
+            REQUIRE(std::abs(reported.volume - static_cast<double>(volume) / 100.) < 0.001);
+            REQUIRE(!reported.mute);
+        };
+
+        f.player->setVolume({0.5, false});
+        REQUIRE(mixer_volume == 50);
+        // Changes within one second after a change by the server are ignored
+        std::this_thread::sleep_for(1100ms);
+        change(30);
+        change(70);
+        REQUIRE(ctl_dispatched > 0);
+
+        // The mixer is opened again together with the device
+        write_error = -ENODEV;
+        REQUIRE(eventually([] { return ctl_opens > 1; }));
+        // The player sets its volume again, this also counts as a change by the server
+        std::this_thread::sleep_for(1200ms);
+        REQUIRE(mixer_volume == 70);
+        change(20);
+        change(40);
+    }
+    REQUIRE(ctl_bad_closes == 0);
 }
