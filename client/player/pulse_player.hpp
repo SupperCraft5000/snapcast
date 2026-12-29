@@ -79,6 +79,8 @@ private:
     std::atomic<bool> disconnect_requested_;
 
     long last_chunk_tick_;
+    /// disconnect if there was no chunk for this time, 0 = never
+    std::chrono::milliseconds idle_threshold_{5000};
 
     pa_buffer_attr bufattr_;
     pa_sample_spec pa_ss_;

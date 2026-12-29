@@ -13,6 +13,7 @@
 - Server: Rename streams with `Stream.SetName`, the display name is saved in `server.json`
 - Server: `meta_mpd.py`: add option `--partition` (Issue #1522, PR #1525)
 - Server: `meta_mpd.py`: prefer album art from MPD (Issue #1529)
+- Client: Suspend the PipeWire stream if there is no audio, option `idle_threshold_ms` for PipeWire and PulseAudio (PR #1526)
 
 ### Bugfixes
 

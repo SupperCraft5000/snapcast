@@ -146,6 +146,8 @@ PulsePlayer::PulsePlayer(boost::asio::io_context& io_context, const ClientSettin
         latency_ = std::chrono::milliseconds(std::max(cpt::stoi(params["buffer_time"].front()), 10));
     if (params.find("server") != params.end())
         server_ = params["server"].front();
+    if (params.find("idle_threshold_ms") != params.end())
+        idle_threshold_ = std::chrono::milliseconds(std::max(cpt::stoi(params["idle_threshold_ms"].front()), 0));
     properties_[PA_PROP_MEDIA_ROLE] = "music";
     properties_[PA_PROP_APPLICATION_ICON_NAME] = "snapcast";
     if (params.find("property") != params.end())
@@ -164,7 +166,8 @@ PulsePlayer::PulsePlayer(boost::asio::io_context& io_context, const ClientSettin
             LOG(INFO, LOG_TAG) << "Setting property \"" << property.first << "\" to \"" << property.second << "\"\n";
     }
 
-    LOG(INFO, LOG_TAG) << "Using buffer_time: " << latency_.count() / 1000 << " ms, server: " << server_.value_or("default") << "\n";
+    LOG(INFO, LOG_TAG) << "Using buffer_time: " << latency_.count() / 1000 << " ms, server: " << server_.value_or("default")
+                       << ", idle_threshold: " << idle_threshold_.count() << " ms\n";
 }
 
 
@@ -358,9 +361,9 @@ void PulsePlayer::writeCallback(pa_stream* stream, size_t nbytes)
     {
         // if we haven't got a chunk for a while, it's time to disconnect from pulse so the sound device
         // can become idle/suspended.
-        if (chronos::getTickCount() - last_chunk_tick_ > 5000)
+        if ((idle_threshold_ > 0ms) && (chronos::getTickCount() - last_chunk_tick_ > idle_threshold_.count()))
         {
-            LOG(INFO, LOG_TAG) << "No chunk received for 5000ms, disconnecting from pulse.\n";
+            LOG(INFO, LOG_TAG) << "No chunk received for " << idle_threshold_.count() << " ms, disconnecting from pulse.\n";
             this->requestDisconnect();
             return;
         }
