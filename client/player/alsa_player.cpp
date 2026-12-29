@@ -27,10 +27,16 @@
 #include "common/utils/string_utils.hpp"
 
 // 3rd party headers
+#include <fcntl.h>
+#include <poll.h>
+#include <unistd.h>
 
 // standard headers
+#include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 
 
 using namespace std::chrono_literals;
@@ -51,7 +57,7 @@ static constexpr auto DEFAULT_MIXER = "PCM";
 
 
 AlsaPlayer::AlsaPlayer(boost::asio::io_context& io_context, const ClientSettings::Player& settings, std::shared_ptr<Stream> stream)
-    : Player(io_context, settings, std::move(stream)), handle_(nullptr), ctl_(nullptr), mixer_(nullptr), elem_(nullptr), sd_(io_context), timer_(io_context)
+    : Player(io_context, settings, std::move(stream)), handle_(nullptr), ctl_(nullptr), mixer_(nullptr), elem_(nullptr), timer_(io_context)
 {
     if (settings_.mixer.mode == ClientSettings::Mixer::Mode::hardware)
     {
@@ -190,38 +196,79 @@ bool AlsaPlayer::getHardwareVolume(Volume& volume)
 }
 
 
-void AlsaPlayer::waitForEvent()
+std::vector<pollfd> AlsaPlayer::getPollDescriptors() const
 {
-    sd_.async_wait(boost::asio::posix::stream_descriptor::wait_read, [this](const boost::system::error_code& ec)
+    // Sound cards have one descriptor, but plugins like bluealsa have several of them
+    std::vector<pollfd> fds(std::max(snd_ctl_poll_descriptors_count(ctl_), 0));
+    if (fds.empty())
+        return fds;
+    int count = snd_ctl_poll_descriptors(ctl_, fds.data(), fds.size());
+    if (count < 0)
+        LOG(WARNING, LOG_TAG) << "Failed to get poll descriptors for " << mixer_device_ << ", error: " << snd_strerror(count) << "\n";
+    fds.resize(std::clamp(count, 0, static_cast<int>(fds.size())));
+    return fds;
+}
+
+
+int AlsaPlayer::readEvents()
+{
+    // Some plugins only process their events if they get the result of the poll
+    auto fds = getPollDescriptors();
+    if (!fds.empty() && (poll(fds.data(), fds.size(), 0) > 0))
+    {
+        unsigned short revents = 0;
+        snd_ctl_poll_descriptors_revents(ctl_, fds.data(), fds.size(), &revents);
+    }
+
+    snd_ctl_event_t* event;
+    snd_ctl_event_alloca(&event);
+    int count = 0;
+    int err;
+    // The control is opened in non-blocking mode, -EAGAIN: no more events
+    while ((err = snd_ctl_read(ctl_, event)) > 0)
+    {
+        if (snd_ctl_event_get_type(event) == SND_CTL_EVENT_ELEM)
+            ++count;
+    }
+    if ((err < 0) && (err != -EAGAIN) && (err != -EINTR))
+        return err;
+    return count;
+}
+
+
+void AlsaPlayer::waitForEvent(const std::shared_ptr<boost::asio::posix::stream_descriptor>& descriptor)
+{
+    descriptor->async_wait(boost::asio::posix::stream_descriptor::wait_read, [this, descriptor](const boost::system::error_code& ec)
     {
         if (ec)
         {
-            // TODO: fd is "Bad" after unplugging/plugging USB DAC, i.e. after init/uninit/init cycle
             LOG(DEBUG, LOG_TAG) << "waitForEvent error: " << ec.message() << "\n";
             return;
         }
 
         std::lock_guard<std::recursive_mutex> lock(rec_mutex_);
-        if (ctl_ == nullptr)
+        // The descriptor is closed if the mixer has been closed or reopened in the meantime
+        if ((ctl_ == nullptr) || !descriptor->is_open())
             return;
 
-        unsigned short revents;
-        snd_ctl_poll_descriptors_revents(ctl_, fd_.get(), 1, &revents);
-        if (((revents & POLLIN) != 0) || (revents == 0))
+        int count = readEvents();
+        if (count < 0)
         {
-            snd_ctl_event_t* event;
-            snd_ctl_event_alloca(&event);
+            // Don't wait again, the descriptor would be ready all the time. The mixer is reopened together with the PCM device
+            LOG(WARNING, LOG_TAG) << "Failed to read mixer events, error: " << snd_strerror(count) << "\n";
+            return;
+        }
 
-            if (((snd_ctl_read(ctl_, event) >= 0) && (snd_ctl_event_get_type(event) == SND_CTL_EVENT_ELEM)) || (revents == 0))
+        if (count > 0)
+        {
+            auto now = std::chrono::steady_clock::now();
+            if (now - last_change_ < 1s)
             {
-                auto now = std::chrono::steady_clock::now();
-                if (now - last_change_ < 1s)
-                {
-                    LOG(DEBUG, LOG_TAG) << "Last volume change by server: " << std::chrono::duration_cast<std::chrono::milliseconds>(now - last_change_).count()
-                                        << " ms => ignoring volume change\n";
-                    waitForEvent();
-                    return;
-                }
+                LOG(DEBUG, LOG_TAG) << "Last volume change by server: " << std::chrono::duration_cast<std::chrono::milliseconds>(now - last_change_).count()
+                                    << " ms => ignoring volume change\n";
+            }
+            else
+            {
                 // Sometimes the old volume is reported by getHardwareVolume after this event has been raised.
                 // As workaround we defer getting the volume by 20ms.
                 timer_.cancel();
@@ -239,7 +286,7 @@ void AlsaPlayer::waitForEvent()
                 });
             }
         }
-        waitForEvent();
+        waitForEvent(descriptor);
     });
 }
 
@@ -251,18 +298,10 @@ void AlsaPlayer::initMixer()
     LOG(DEBUG, LOG_TAG) << "initMixer\n";
     std::lock_guard<std::recursive_mutex> lock(rec_mutex_);
     int err;
-    if (err = snd_ctl_open(&ctl_, mixer_device_.c_str(), SND_CTL_READONLY); err < 0)
+    if (err = snd_ctl_open(&ctl_, mixer_device_.c_str(), SND_CTL_READONLY | SND_CTL_NONBLOCK); err < 0)
         throw SnapException("Can't open control for " + mixer_device_ + ", error: " + snd_strerror(err));
     if (err = snd_ctl_subscribe_events(ctl_, 1); err < 0)
         throw SnapException("Can't subscribe for events for " + mixer_device_ + ", error: " + snd_strerror(err));
-    fd_ = std::unique_ptr<pollfd, std::function<void(pollfd*)>>(new pollfd(), [](pollfd* p)
-    {
-        close(p->fd);
-        delete p;
-    });
-    err = snd_ctl_poll_descriptors(ctl_, fd_.get(), 1);
-    LOG(DEBUG, LOG_TAG) << "Filled " << err << " poll descriptors, poll descriptor count: " << snd_ctl_poll_descriptors_count(ctl_) << ", fd: " << fd_->fd
-                        << "\n";
 
     snd_mixer_selem_id_t* sid;
     snd_mixer_selem_id_alloca(&sid);
@@ -283,8 +322,29 @@ void AlsaPlayer::initMixer()
     if (elem_ == nullptr)
         throw SnapException("Failed to find mixer: " + mixer_name_);
 
-    sd_ = boost::asio::posix::stream_descriptor(io_context_, fd_->fd);
-    waitForEvent();
+    for (const auto& pfd : getPollDescriptors())
+    {
+        // Skip descriptors that are not in use or not meant for reading
+        if ((pfd.fd < 0) || ((pfd.events & POLLIN) == 0))
+            continue;
+        // The descriptor belongs to ALSA and can be listed more than once, so wait on a copy
+        int fd = fcntl(pfd.fd, F_DUPFD_CLOEXEC, 0);
+        if (fd < 0)
+            throw SnapException("Failed to duplicate mixer descriptor, error: " + std::string(strerror(errno)));
+        try
+        {
+            descriptors_.push_back(std::make_shared<boost::asio::posix::stream_descriptor>(io_context_, fd));
+        }
+        catch (...)
+        {
+            close(fd);
+            throw;
+        }
+        waitForEvent(descriptors_.back());
+    }
+    LOG(DEBUG, LOG_TAG) << "Waiting for mixer events on " << descriptors_.size() << " descriptor(s)\n";
+    if (descriptors_.empty())
+        LOG(WARNING, LOG_TAG) << "No mixer events for " << mixer_device_ << ", volume changes on this device will not be noticed\n";
 }
 
 
@@ -480,11 +540,12 @@ void AlsaPlayer::uninitMixer()
 
     LOG(DEBUG, LOG_TAG) << "uninitMixer\n";
     std::lock_guard<std::recursive_mutex> lock(rec_mutex_);
-    if (sd_.is_open())
+    for (auto& descriptor : descriptors_)
     {
         boost::system::error_code ec;
-        sd_.cancel(ec);
+        descriptor->close(ec);
     }
+    descriptors_.clear();
     if (ctl_ != nullptr)
     {
         snd_ctl_close(ctl_);
@@ -495,7 +556,6 @@ void AlsaPlayer::uninitMixer()
         snd_mixer_close(mixer_);
         mixer_ = nullptr;
     }
-    fd_ = nullptr;
     elem_ = nullptr;
 }
 

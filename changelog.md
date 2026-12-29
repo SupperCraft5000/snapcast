@@ -13,6 +13,7 @@
 - Server: Rename streams with `Stream.SetName`, the display name is saved in `server.json`
 - Server: `meta_mpd.py`: add option `--partition` (Issue #1522, PR #1525)
 - Server: `meta_mpd.py`: prefer album art from MPD (Issue #1529)
+- Client: Suspend the PipeWire stream if there is no audio, option `idle_threshold_ms` for PipeWire and PulseAudio (PR #1526)
 - Server: TCP streams can read packed 24 bit samples, option `packed_s24le` (Issue #1518, PR #1532)
 
 ### Bugfixes
@@ -44,6 +45,9 @@
 - Server: Report the current track position to clients that connect in the middle of a track
 - Server: Fix crash when removing a stream with a control script (PR #1588)
 - Server: Ignore empty permissions in `role`, e.g. after a trailing comma
+- Client: Set the volume when reconnecting to PulseAudio with `--mixer hardware`, mute the stream instead of setting its volume to 0 (Issue #1512, #1161)
+- Client: Fix memory corruption and missing volume changes with `--mixer hardware` and bluealsa (Issue #1317)
+- Client: Don't close the descriptor of the ALSA mixer more than once
 - Server: Name the peer in log messages of TCP control connections, don't log a normal disconnect as error (Issue #1566, PR #1567)
 
 ### General

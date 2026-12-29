@@ -64,6 +64,8 @@ private:
     bool getHardwareVolume(Volume& volume) override;
     void setHardwareVolume(const Volume& volume) override;
 
+    /// @return @p volume [0..1] for all channels of the stream
+    pa_cvolume toPulseVolume(double volume) const;
     void triggerVolumeUpdate();
 
     void underflowCallback(pa_stream* stream);
@@ -79,6 +81,8 @@ private:
     std::atomic<bool> disconnect_requested_;
 
     long last_chunk_tick_;
+    /// disconnect if there was no chunk for this time, 0 = never
+    std::chrono::milliseconds idle_threshold_{5000};
 
     pa_buffer_attr bufattr_;
     pa_sample_spec pa_ss_;
@@ -89,6 +93,8 @@ private:
     std::optional<std::string> server_;
     std::map<std::string, std::string> properties_;
 
+    // is the volume known, i.e. set by the server or changed on the device?
+    bool volume_set_ = false;
     // cache of the last volume change
     std::chrono::time_point<std::chrono::steady_clock> last_change_;
 };
