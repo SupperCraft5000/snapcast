@@ -204,6 +204,19 @@ PipeWirePlayer::PipeWirePlayer(boost::asio::io_context& io_context, const Client
     if (params.find("idle_threshold_ms") != params.end())
         idle_threshold_ = std::chrono::milliseconds(std::max(cpt::stoi(params["idle_threshold_ms"].front()), 0));
     LOG(INFO, LOG_TAG) << "Using idle_threshold: " << idle_threshold_.count() << " ms\n";
+
+    if (params.find("property") != params.end())
+    {
+        for (const auto& p : params["property"])
+        {
+            std::string value;
+            std::string key = utils::string::split_left(p, '=', value);
+            if (key.empty())
+                continue;
+            LOG(INFO, LOG_TAG) << "Setting property \"" << key << "\" to \"" << value << "\"\n";
+            properties_[key] = value;
+        }
+    }
 }
 
 
@@ -544,6 +557,10 @@ void PipeWirePlayer::initPipewire()
 #endif
         }
     }
+
+    // User defined properties take precedence
+    for (const auto& property : properties_)
+        pw_properties_set(props, property.first.c_str(), property.second.c_str());
 
     // Create stream, props ownership transferred to stream
     pw_stream_ = pw_stream_new_simple(pw_main_loop_get_loop(pw_main_loop_), "Snapcast", props, &stream_events_, this);

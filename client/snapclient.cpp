@@ -527,7 +527,8 @@ int main(int argc, char** argv)
             {
                 cout << "Options are a comma separated list of:\n"
                      << " \"buffer_time=<total buffer size [ms]>\" - default <not set, PipeWire will decide>, min 10\n"
-                     << " \"idle_threshold_ms=<time [ms]>\" - suspend the stream after this time without audio, default 5000, 0: never\n";
+                     << " \"idle_threshold_ms=<time [ms]>\" - suspend the stream after this time without audio, default 5000, 0: never\n"
+                     << " \"property=<key>=<value>\" - set a property of the stream, can be set multiple times\n";
             }
 #endif
             else

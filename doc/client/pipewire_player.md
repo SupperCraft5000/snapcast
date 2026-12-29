@@ -39,6 +39,7 @@ snapclient --player pipewire
 
 - `buffer_time`: Audio buffer time in milliseconds (default: not set, PipeWire decides, minimum: 10ms)
 - `idle_threshold_ms`: Suspend the stream after this time without audio, so that the sound card can go to sleep. It is resumed as soon as there is audio again (default: 5000, 0: never)
+- `property`: Set a [property](https://docs.pipewire.org/group__pw__keys.html) of the stream, `property=<key>=<value>`. Can be used multiple times and takes precedence over the properties set by Snapclient
 
 ### Examples
 
@@ -70,6 +71,12 @@ snapclient --player pipewire
 
    ```bash
    snapclient --player pipewire:idle_threshold_ms=30000
+   ```
+
+6. **Set properties, e.g. to distinguish several clients in WirePlumber:**
+
+   ```bash
+   snapclient --player pipewire:property=node.name=snapclient-kitchen,property=media.role=Notification
    ```
 
 ## Device Selection and Management
