@@ -66,7 +66,7 @@
 <ol>
 <li>Lade <code>snapserver</code> und <code>snapclient</code> von der <a href="https://github.com/SupperCraft5000/snapcast/releases">Release-Seite</a> herunter.</li>
 <li>Installiere den Server auf dem Rechner, auf dem die Musik läuft:<pre><code>sudo apt install ./snapserver_*_trixie.deb</code></pre></li>
-<li>Installiere in jedem Raum den Client. Er findet den Server im Heimnetz von selbst:<pre><code>sudo apt install ./snapclient_*_trixie.deb</code></pre></li>
+<li>Installiere in jedem Raum den Client. Er findet den Server im Heimnetz von selbst:<pre><code>sudo apt install ./snapclient_*_trixie.deb</code></pre>Für die Wiedergabe über PipeWire oder PulseAudio nimmst du unter Debian 13 die Datei mit <code>with-pipewire</code> oder <code>with-pulse</code> im Namen und startest den Client mit <code>--player pipewire</code> oder <code>--player pulse</code>.</li>
 <li>Verbinde deinen Player. Die <a href="https://github.com/SupperCraft5000/snapcast/blob/develop/doc/player_setup.md">Anleitung (englisch)</a> beschreibt Spotify, AirPlay, MPD, Mopidy und andere.</li>
 <li>Öffne <code>http://&lt;Server&gt;:1780</code> im Browser. Dort stellst du die Lautstärke ein und wählst die Quelle für jeden Raum.</li>
 </ol></div></section>
