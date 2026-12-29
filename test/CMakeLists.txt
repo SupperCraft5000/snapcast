@@ -56,6 +56,28 @@ if(BUILD_CLIENT AND ALSA_FOUND AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     -Wl,--wrap=snd_pcm_prepare -Wl,--wrap=snd_pcm_wait
     -Wl,--wrap=snd_pcm_writei -Wl,--wrap=snd_pcm_hw_params
     -Wl,--wrap=snd_pcm_hw_params_set_format)
+  # A mixer with several poll descriptors, like the one of bluealsa
+  target_link_options(alsa_player_test PRIVATE
+    -Wl,--wrap=snd_ctl_open
+    -Wl,--wrap=snd_ctl_close
+    -Wl,--wrap=snd_ctl_subscribe_events
+    -Wl,--wrap=snd_ctl_poll_descriptors_count
+    -Wl,--wrap=snd_ctl_poll_descriptors
+    -Wl,--wrap=snd_ctl_poll_descriptors_revents
+    -Wl,--wrap=snd_ctl_read
+    -Wl,--wrap=snd_mixer_open
+    -Wl,--wrap=snd_mixer_close
+    -Wl,--wrap=snd_mixer_attach
+    -Wl,--wrap=snd_mixer_selem_register
+    -Wl,--wrap=snd_mixer_load
+    -Wl,--wrap=snd_mixer_find_selem
+    -Wl,--wrap=snd_mixer_handle_events
+    -Wl,--wrap=snd_mixer_selem_set_playback_switch_all
+    -Wl,--wrap=snd_mixer_selem_get_playback_switch
+    -Wl,--wrap=snd_mixer_selem_get_playback_dB_range
+    -Wl,--wrap=snd_mixer_selem_get_playback_volume_range
+    -Wl,--wrap=snd_mixer_selem_set_playback_volume_all
+    -Wl,--wrap=snd_mixer_selem_get_playback_volume)
 endif()
 
 # Exercise the actual TCP source lifecycle with loopback sockets.

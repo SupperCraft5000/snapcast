@@ -60,12 +60,15 @@ private:
     // PipeWire callbacks
     static void on_process(void* userdata);
     static void on_param_changed(void* userdata, uint32_t id, const struct spa_pod* param);
+    static void on_idle_timer(void* userdata, uint64_t expirations);
 
     bool getHardwareVolume(Volume& volume) override;
     void setHardwareVolume(const Volume& volume) override;
 
     void onProcess();
     void onParamChanged(uint32_t id, const struct spa_pod* param);
+    /// Suspend the stream if there was nothing to play for a while, resume it as soon as there are chunks again
+    void onIdleTimer();
 
     void initPipewire();
     void uninitPipewire();
@@ -86,6 +89,17 @@ private:
     struct pw_stream_events stream_events_;
 
     std::optional<std::chrono::milliseconds> node_latency_;
+
+    /// suspend the stream if there was no chunk for this time, 0 = never
+    std::chrono::milliseconds idle_threshold_{5000};
+    /// timer in the main loop, calls onIdleTimer
+    struct spa_source* idle_timer_{nullptr};
+    /// time of the last played chunk
+    std::atomic<long> last_chunk_tick_{0};
+    /// set in onProcess (realtime thread) if there was no chunk for idle_threshold_
+    std::atomic<bool> idle_{false};
+    /// false while the stream is suspended, only used in the main loop
+    bool stream_active_{true};
 };
 
 } // namespace player
