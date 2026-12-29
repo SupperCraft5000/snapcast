@@ -13,6 +13,7 @@
 - Server: Rename streams with `Stream.SetName`, the display name is saved in `server.json`
 - Server: `meta_mpd.py`: add option `--partition` (Issue #1522, PR #1525)
 - Server: `meta_mpd.py`: prefer album art from MPD (Issue #1529)
+- Server: TCP streams can read packed 24 bit samples, option `packed_s24le` (Issue #1518, PR #1532)
 
 ### Bugfixes
 
