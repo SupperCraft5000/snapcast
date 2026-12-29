@@ -38,6 +38,7 @@
 - Server: Fix recovery of TCP sources, the newest connection replaces the previous one (Issue #1480, #1553, PR #1481)
 - Server: Set PipeWire streams to idle when paused (PR #1537)
 - Server: Fix lost audio of PipeWire streams after a pause or track change, reconnect if PipeWire is restarted (PR #1505)
+- Server: Fix the sample format of 24 bit PipeWire streams
 - Debian: Fix owner of the data directory when switching packages (Issue #1253)
 - Server: Don't send a second, empty response to HTTP control requests
 - Server: Fix memory leak when the cover image changes

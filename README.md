@@ -60,6 +60,7 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes run on 
 | The server can crash when a stream with a control script is removed, e.g. by Music Assistant | The control script is stopped completely first | [PR 1588](https://github.com/snapcast/snapcast/pull/1588) |
 | Closed control connections are logged as errors, without saying whose they were | The log names the address of the other side, a normal disconnect is no longer an error | [#1566](https://github.com/snapcast/snapcast/issues/1566), [PR 1567](https://github.com/snapcast/snapcast/pull/1567) by @NaturalDevCR |
 | PipeWire sources lose the audio when the player skips a track or is paused, or when PipeWire is restarted | The node is not paused, the time is reset after gaps, and the stream reconnects | [PR 1505](https://github.com/snapcast/snapcast/pull/1505) by @delacor |
+| PipeWire sources with 24 bit are read with the wrong format | The format with 4 bytes per sample is announced, as in the client | |
 
 **New features**
 

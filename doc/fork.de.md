@@ -32,6 +32,7 @@ Sie laufen auf einem Server mit Debian 13 und Music Assistant, die meisten ander
 | Der Server kann abstürzen, wenn ein Stream mit Steuerskript entfernt wird, z. B. durch Music Assistant | Das Steuerskript wird vorher vollständig beendet | [PR 1588](https://github.com/snapcast/snapcast/pull/1588) |
 | Beendete Steuerverbindungen stehen als Fehler im Log, ohne Angabe der Gegenstelle | Das Log nennt die Adresse der Gegenstelle, ein normales Trennen ist kein Fehler mehr | [#1566](https://github.com/snapcast/snapcast/issues/1566), [PR 1567](https://github.com/snapcast/snapcast/pull/1567) von @NaturalDevCR |
 | PipeWire-Quellen verlieren den Ton, wenn der Player den Titel wechselt oder pausiert, oder wenn PipeWire neu startet | Der Knoten wird nicht pausiert, die Zeit wird nach Lücken zurückgesetzt, und der Stream verbindet sich neu | [PR 1505](https://github.com/snapcast/snapcast/pull/1505) von @delacor |
+| PipeWire-Quellen mit 24 Bit werden im falschen Format gelesen | Das Format mit 4 Byte je Wert wird angemeldet, wie im Client | |
 
 ## Neue Funktionen
 
