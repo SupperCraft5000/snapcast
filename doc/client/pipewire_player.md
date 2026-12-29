@@ -37,7 +37,7 @@ snapclient --player pipewire
 
 ### Player Parameters
 
-- `buffer_time`: Audio buffer time in milliseconds (default: 100ms, minimum: 10ms)
+- `buffer_time`: Audio buffer time in milliseconds (default: not set, PipeWire decides, minimum: 10ms)
 - `idle_threshold_ms`: Suspend the stream after this time without audio, so that the sound card can go to sleep. It is resumed as soon as there is audio again (default: 5000, 0: never)
 
 ### Examples
@@ -64,6 +64,12 @@ snapclient --player pipewire
 
    ```bash
    snapclient --player pipewire:buffer_time=200 --soundcard my_audio_device
+   ```
+
+5. **Suspend after 30 seconds without audio:**
+
+   ```bash
+   snapclient --player pipewire:idle_threshold_ms=30000
    ```
 
 ## Device Selection and Management
@@ -97,12 +103,13 @@ PulseAudio clients like `pavucontrol` can also be used to manage PipeWire audio 
 
 ## Resource Management
 
-The PipeWire player includes intelligent resource management:
+If there is no audio for 5 seconds, the player suspends its stream. As soon as audio data arrives, the stream is resumed. The time can be changed with `idle_threshold_ms`, `0` keeps the stream running all the time.
 
-- **Silence Detection**: Automatically disconnects from the audio device after 5 seconds of silence
-- **Fast Reconnection**: Immediately reconnects when audio data becomes available
+- The sound card itself is suspended by the session manager, not by Snapclient. WirePlumber does this about 5 seconds after the last stream has stopped, see `session.suspend-timeout-seconds` in its configuration.
+- The sound card stays awake as long as other programs are playing.
+- If the beginning of the first track is missing because an amplifier or DAC wakes up slowly, use a longer time or `idle_threshold_ms=0`.
 
-This behavior matches the PulseAudio player exactly and helps prevent audio device conflicts.
+The PulseAudio player has the same option, but it disconnects from the PulseAudio server instead of suspending its stream.
 
 ## Key Features
 
