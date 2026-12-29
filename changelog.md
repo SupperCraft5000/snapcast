@@ -14,6 +14,7 @@
 - Server: `meta_mpd.py`: add option `--partition` (Issue #1522, PR #1525)
 - Server: `meta_mpd.py`: prefer album art from MPD (Issue #1529)
 - Client: Suspend the PipeWire stream if there is no audio, option `idle_threshold_ms` for PipeWire and PulseAudio (PR #1526)
+- Server: TCP streams can read packed 24 bit samples, option `packed_s24le` (Issue #1518, PR #1532)
 - Server: Add option `silence_threshold` to configure the detection of silence separately from `idle_threshold` (PR #1291)
 
 ### Bugfixes
@@ -39,6 +40,8 @@
 - Client: Recover ALSA playback across stream gaps (Issue #1555, PR #1556)
 - Server: Fix recovery of TCP sources, the newest connection replaces the previous one (Issue #1480, #1553, PR #1481)
 - Server: Set PipeWire streams to idle when paused (PR #1537)
+- Server: Fix lost audio of PipeWire streams after a pause or track change, reconnect if PipeWire is restarted (PR #1505)
+- Server: Fix the sample format of 24 bit PipeWire streams
 - Debian: Fix owner of the data directory when switching packages (Issue #1253)
 - Server: Don't send a second, empty response to HTTP control requests
 - Server: Fix memory leak when the cover image changes

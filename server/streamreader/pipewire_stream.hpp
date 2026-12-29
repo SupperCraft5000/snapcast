@@ -24,12 +24,16 @@
 
 // 3rd party headers
 #include <boost/asio/io_context.hpp>
+#include <boost/asio/steady_timer.hpp>
 #include <pipewire/pipewire.h>
 #include <spa/param/audio/format-utils.h>
 #include <spa/param/audio/raw.h>
 
 // standard headers
+#include <atomic>
+#include <chrono>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -69,9 +73,17 @@ private:
 
     void initPipeWire();
     void uninitPipeWire();
+    /// Start the PipeWire main loop
+    void run();
+    /// Reconnect after some time, called if the connection to PipeWire is lost
+    void scheduleReconnect();
+    /// Tear down the lost connection and connect again
+    void reconnect();
     void processAudio();
     /// Set the stream to idle
     void paused();
+    /// Set the stream to idle if there is no further data
+    void checkState();
 
     // PipeWire structures
     struct pw_main_loop* pw_main_loop_;
@@ -96,6 +108,8 @@ private:
 
     // Timing and state
     bool first_;
+    /// time of the last call of processAudio with data
+    std::chrono::steady_clock::time_point last_process_time_;
     std::chrono::microseconds silence_;
 
     // Configuration
@@ -104,10 +118,22 @@ private:
 
     // Stream state
     enum pw_stream_state stream_state_;
-    bool running_;
+    std::atomic<bool> running_;
 
     // PipeWire thread
     std::thread pw_thread_;
+
+    /// protects the PipeWire structures and the thread, if the stream is stopped while it reconnects
+    std::mutex connection_mutex_;
+    /// sets the stream to idle if there is no data
+    boost::asio::steady_timer state_timer_;
+    boost::asio::steady_timer reconnect_timer_;
+    /// time to wait before the next attempt to reconnect
+    std::chrono::seconds reconnect_interval_;
+    /// the stream has been streaming since the last attempt to reconnect
+    std::atomic<bool> streaming_{false};
+    /// last error while reconnecting
+    std::string last_error_;
 };
 
 } // namespace streamreader

@@ -183,7 +183,7 @@ process:///<path/to/process>?name=<name>[&wd_timeout=0][&log_stderr=false][&para
 Receives audio from a TCP socket (acting as server)
 
 ```sh
-tcp://<listen IP, e.g. 127.0.0.1>:<port>?name=<name>[&mode=server]
+tcp://<listen IP, e.g. 127.0.0.1>:<port>?name=<name>[&mode=server][&packed_s24le=false]
 ```
 
 default for `port` (if omitted) is 4953, default for `mode` is `server`.
@@ -197,6 +197,14 @@ macOS and FreeBSD, probes use a 5-second interval and a count of 3. Other
 platforms retain their system keepalive timings. Keepalive detects unreachable
 peers; it does not disconnect a reachable sender merely because audio is idle.
 
+By default, 24 bit samples (`sampleformat=<rate>:24:<channels>`) are read with 4 bytes
+per sample. `packed_s24le=true` reads 3 bytes per sample (`s24le`) in both TCP modes, e.g. from ffmpeg:
+
+```sh
+source = tcp://127.0.0.1:4953?name=<name>&sampleformat=48000:24:2&packed_s24le=true
+ffmpeg -re -i <file> -f s24le -ar 48000 -ac 2 tcp://127.0.0.1:4953
+```
+
 Mopidy configuration would look like this (running GStreamer in [client mode](https://gstreamer.freedesktop.org/documentation/tcp/tcpclientsink.html))
 
 ```sh
@@ -209,7 +217,7 @@ output = audioresample ! audioconvert ! audio/x-raw,rate=48000,channels=2,format
 Receives audio from a TCP socket (acting as client)
 
 ```sh
-tcp://<server IP or hostname, e.g. 127.0.0.1>:<port>?name=<name>&mode=client
+tcp://<server IP or hostname, e.g. 127.0.0.1>:<port>?name=<name>&mode=client[&packed_s24le=false]
 ```
 
 Mopidy configuration would look like this (running GStreamer in [server mode](https://gstreamer.freedesktop.org/documentation/tcp/tcpserversink.html)):

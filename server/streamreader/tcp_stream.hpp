@@ -25,6 +25,9 @@
 // 3rd party headers
 #include <boost/asio/ip/tcp.hpp>
 
+// standard headers
+#include <vector>
+
 using boost::asio::ip::tcp;
 
 namespace streamreader
@@ -46,11 +49,15 @@ public:
 private:
     void connect() override;
     void disconnect() override;
+    size_t readSize() const override;
+    void fillChunk(const std::vector<char>& buffer) override;
     std::unique_ptr<tcp::acceptor> acceptor_;
     std::string host_;
     size_t port_;
     bool is_server_;
     int keepalive_idle_;
+    /// the sender uses 3 bytes per 24 bit sample, instead of 4
+    bool packed_s24le_;
     tcp::resolver resolver_;
     void start_accept();
     void configure_socket(tcp::socket& socket);

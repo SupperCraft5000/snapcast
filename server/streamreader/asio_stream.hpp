@@ -64,6 +64,10 @@ protected:
     virtual void on_connect();
     /// read from asio stream
     virtual void do_read();
+    /// @return number of bytes to read from the stream for one chunk
+    virtual size_t readSize() const;
+    /// Copy the \p buffer with the data read from the stream into the chunk
+    virtual void fillChunk(const std::vector<char>& buffer);
     /// Start a timer that will change the stream state to idle after \p duration
     void check_state(const std::chrono::steady_clock::duration& duration);
 
@@ -196,11 +200,25 @@ void AsioStream<ReadStream>::on_connect()
     ++generation_;
     read_timer_.cancel();
     state_timer_.cancel();
-    read_buffer_ = std::make_shared<std::vector<char>>(chunk_->payloadSize);
+    read_buffer_ = std::make_shared<std::vector<char>>(readSize());
     silence_ = 0ms;
     first_ = true;
     tvEncodedChunk_ = std::chrono::steady_clock::now();
     do_read();
+}
+
+
+template <typename ReadStream>
+size_t AsioStream<ReadStream>::readSize() const
+{
+    return chunk_->payloadSize;
+}
+
+
+template <typename ReadStream>
+void AsioStream<ReadStream>::fillChunk(const std::vector<char>& buffer)
+{
+    std::memcpy(chunk_->payload, buffer.data(), buffer.size());
 }
 
 
@@ -239,7 +257,7 @@ void AsioStream<ReadStream>::do_read()
             return;
         }
 
-        std::memcpy(chunk_->payload, buffer->data(), length);
+        fillChunk(*buffer);
         lastException_.clear();
 
         if (detect_silence_ && isSilent(*chunk_))
