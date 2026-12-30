@@ -6,7 +6,7 @@
 
 [![Tests](https://github.com/SupperCraft5000/snapcast/actions/workflows/test.yml/badge.svg?branch=develop)](https://github.com/SupperCraft5000/snapcast/actions/workflows/test.yml)
 
-[Quick start](#quick-start) · [Installation](#installation) · [Configuration](#configuration) · [Control](#control) · [Apps and integrations](#apps-and-integrations) · [Documentation](#documentation)
+[Installation](#installation) · [Quick start](#quick-start) · [Changes in this fork](#changes-in-this-fork) · [Configuration](#configuration) · [Control](#control) · [Apps and integrations](#apps-and-integrations) · [Documentation](#documentation)
 
 </div>
 
@@ -14,7 +14,7 @@
 > This is an unofficial fork of [snapcast/snapcast](https://github.com/snapcast/snapcast) with additional bug fixes,
 > see [Changes in this fork](#changes-in-this-fork) ([Deutsch](doc/fork.de.md)).
 > Packages with these fixes are on the [release page of this fork](https://github.com/SupperCraft5000/snapcast/releases).
-> All other download links on this page belong to the original project and do not contain them.
+> Packages from other sources do not contain them.
 > Please do not report problems with this version to the original project.
 
 ## What is Snapcast?
@@ -31,9 +31,114 @@ Spotify, AirPlay or a line-in. You can use several sources at once and group the
 
 ![Overview: the Snapserver takes the audio of several sources and sends it to groups of rooms, controlled by browser, app or API](doc/img/overview.svg)
 
+## Installation
+
+### Packages of this fork
+
+These packages contain the [additional fixes](#changes-in-this-fork). They are pre-releases.
+
+**1. Download** the server, the client or both from the [release page](https://github.com/SupperCraft5000/snapcast/releases). The end of the file name shows the system:
+
+| System | File |
+|---|---|
+| Debian 13 | `_trixie.deb` |
+| Debian 12 | `_bookworm.deb` |
+| Ubuntu 24.04 | `_noble.deb` |
+| Windows, client only | `_windows_amd64.zip` |
+
+`amd64` is for PCs, `arm64` for 64 bit ARM boards such as the Raspberry Pi 4 and 5 with a 64 bit system.
+For Debian 13 there are also files with `with-pulse` or `with-pipewire` in the name, which add support for PulseAudio or PipeWire.
+
+**2. Install** the downloaded files, here for Debian 13:
+
+```bash
+sudo apt install ./snapserver_*_trixie.deb
+sudo apt install ./snapclient_*_trixie.deb
+```
+
+On Windows unpack the zip file and start `snapclient.exe tcp://<snapserver host>` in a terminal.
+
+### Packages for other systems
+
+These packages belong to the original project or the distributions and do not contain the additional fixes.
+
+| System | How to install |
+|---|---|
+| Other versions of Debian, Ubuntu and Raspberry Pi OS | [Guide](doc/install.md#debian) |
+| OpenWrt | [Guide](doc/install.md#openwrt) |
+| Alpine Linux | [Guide](doc/install.md#alpine-linux) |
+| Gentoo Linux | [Guide](doc/install.md#gentoo-linux) |
+| Arch Linux | [Guide](doc/install.md#archlinux) |
+| Void Linux | [Guide](doc/install.md#void-linux) |
+| macOS and Linux with [Homebrew](https://brew.sh) | `brew install snapcast` |
+| Android | [Snapdroid](https://github.com/snapcast/snapdroid/releases/latest), also on [Google Play](https://play.google.com/store/apps/details?id=de.badaix.snapcast) |
+
+### Build from source
+
+The [build guide](doc/build.md) covers
+[Linux, FreeBSD and macOS](doc/build.md#build-snapclient-and-snapserver),
+[Windows](doc/build.md#windows-vcpkg) (client only),
+[Android](doc/build.md#android-cross-compile),
+[OpenWrt](doc/build.md#openwrtlede-cross-compile),
+[Buildroot](doc/build.md#buildroot-cross-compile) and
+[webOS](doc/build.md#webos-cross-compile).
+
+## Quick start
+
+**1. Install** the server on the machine that has the music, and a client in every room, see [Installation](#installation).
+The clients find the server in the local network on their own.
+
+**2. Test it.** Turn the volume down first, this plays loud noise on all clients. Stop it with <kbd>Ctrl</kbd>+<kbd>C</kbd>:
+
+```bash
+cat /dev/urandom > /tmp/snapfifo
+```
+
+**3. Connect your player.** The [player setup guide](doc/player_setup.md) shows how to send its audio to Snapserver.
+
+**4. Control it.** Open `http://<snapserver host>:1780` in a browser to set volumes and group rooms.
+
+<details>
+<summary><b>No sound?</b></summary>
+
+- Raise the volume of the client with `alsamixer`.
+- If the client doesn't find the server, pass the address: `snapclient tcp://<snapserver host>:1704`
+- On a Raspberry Pi you might have to switch the audio output to the 3.5 mm jack:
+
+  ```bash
+  # The last number is the audio output with 1 being the 3.5 jack, 2 being HDMI and 0 being auto.
+  amixer cset numid=3 1
+  ```
+
+- Let the server play a WAV file. Add this to `/etc/snapserver.conf` and restart the server:
+
+  ```ini
+  [stream]
+  source = file:///home/user/Musik/Some%20wave%20file.wav?name=test
+  ```
+
+- To set up Wi-Fi on a Raspberry Pi, follow this [guide](https://www.raspberrypi.org/documentation/configuration/wireless/wireless-cli.md).
+
+</details>
+
 ## Changes in this fork
 
 Based on the `develop` branch of Snapcast (2 December 2026). The changes run on one Debian 13 server with Music Assistant, most other combinations are only covered by the automatic tests.
+
+The most important ones:
+
+- **Settings:** they survive a power cut, and saving them no longer stops the music
+- **Reconnecting:** clients recover from gaps, lost audio devices and restarts of the server
+- **IPv6:** works for the server, the client and TCP sources
+- **PipeWire, PulseAudio and AirPlay:** many fixes, e.g. for 24 bit, pauses and Shairport Sync 5
+- **New:** HTTPS, client names and volumes at the start, playback control for Music Assistant
+
+| Power cut | Slow disk | IPv6 |
+|---|---|---|
+| ![Settings survive a power cut](doc/img/power.jpg) | ![Saving no longer stops the music](doc/img/disk.jpg) | ![Ready for IPv6](doc/img/ipv6.jpg) |
+
+<details>
+<summary><b>All fixes and new features, with links to the issues</b></summary>
 
 | Problem | Fix | Issue |
 |---|---|---|
@@ -82,11 +187,7 @@ Based on the `develop` branch of Snapcast (2 December 2026). The changes run on 
 | Quiet passages don't switch the source to idle | [`silence_threshold=<ms>`](doc/configuration.md#sources), separate from `idle_threshold` | [PR 1291](https://github.com/snapcast/snapcast/pull/1291) by @skeller |
 | PipeWire client: set your own properties, e.g. the name of the node | [`--player pipewire:property=<key>=<value>`](doc/client/pipewire_player.md#player-parameters) | [#1456](https://github.com/snapcast/snapcast/issues/1456), [PR 1511](https://github.com/snapcast/snapcast/pull/1511) by @carlos-sarmiento |
 
-| Power cut | Slow disk | IPv6 |
-|---|---|---|
-| ![Settings survive a power cut](doc/img/power.jpg) | ![Saving no longer stops the music](doc/img/disk.jpg) | ![Ready for IPv6](doc/img/ipv6.jpg) |
-
-Packages for Debian 13, Debian 12 and Ubuntu 24.04 (amd64 and arm64) and the client for Windows (amd64) are on the [release page of this fork](https://github.com/SupperCraft5000/snapcast/releases), for other systems [build it from source](#build-from-source).
+</details>
 
 ### Contributors
 
@@ -98,81 +199,6 @@ Thank you to everyone whose work is part of this fork:
 - **Code:** [NaturalDevCR](https://github.com/NaturalDevCR) ([PR 1481](https://github.com/snapcast/snapcast/pull/1481), [PR 1556](https://github.com/snapcast/snapcast/pull/1556), [PR 1579](https://github.com/snapcast/snapcast/pull/1579), [PR 1567](https://github.com/snapcast/snapcast/pull/1567)), [BrianHeeseIs](https://github.com/BrianHeeseIs) ([PR 1542](https://github.com/snapcast/snapcast/pull/1542)), [Carl-Maxwell](https://github.com/Carl-Maxwell) ([PR 1572](https://github.com/snapcast/snapcast/pull/1572)), [CarlosDerSeher](https://github.com/CarlosDerSeher) ([PR 1576](https://github.com/snapcast/snapcast/pull/1576)), [CirrusNeptune](https://github.com/CirrusNeptune) ([PR 1537](https://github.com/snapcast/snapcast/pull/1537)), [davidgrillwatson](https://github.com/davidgrillwatson) ([PR 1525](https://github.com/snapcast/snapcast/pull/1525)), [dschrempf](https://github.com/dschrempf) ([PR 1550](https://github.com/snapcast/snapcast/pull/1550)), [ettom](https://github.com/ettom) ([PR 1548](https://github.com/snapcast/snapcast/pull/1548)), [olekristensen](https://github.com/olekristensen) ([PR 1557](https://github.com/snapcast/snapcast/pull/1557)), [olorin](https://github.com/olorin) ([PR 1573](https://github.com/snapcast/snapcast/pull/1573))
 - **Troubleshooting:** [ronluna](https://github.com/ronluna) found the cause and the fix of the PipeWire hang ([#1516](https://github.com/snapcast/snapcast/issues/1516)), [zagi988](https://github.com/zagi988) the decisive error code of the Windows crash ([#856](https://github.com/snapcast/snapcast/issues/856)), [borine](https://github.com/borine) the cause of the missing volume changes with bluealsa ([#1317](https://github.com/snapcast/snapcast/issues/1317))
 - **Reports and ideas:** [alexyao2015](https://github.com/alexyao2015) ([#1472](https://github.com/snapcast/snapcast/issues/1472)), [b2ag](https://github.com/b2ag) ([#1198](https://github.com/snapcast/snapcast/issues/1198)), [Cabanon](https://github.com/Cabanon) ([#1455](https://github.com/snapcast/snapcast/issues/1455)), [cbrenberg](https://github.com/cbrenberg) ([#1545](https://github.com/snapcast/snapcast/issues/1545)), [chatziko](https://github.com/chatziko) ([#1161](https://github.com/snapcast/snapcast/issues/1161)), [dschrempf](https://github.com/dschrempf) ([#1516](https://github.com/snapcast/snapcast/issues/1516)), [emiham](https://github.com/emiham) ([#1529](https://github.com/snapcast/snapcast/issues/1529)), [gerroon](https://github.com/gerroon) ([#856](https://github.com/snapcast/snapcast/issues/856)), [Jacob-Bishop](https://github.com/Jacob-Bishop) ([#1283](https://github.com/snapcast/snapcast/issues/1283)), [leodurandfr](https://github.com/leodurandfr) ([#1570](https://github.com/snapcast/snapcast/issues/1570)), [Matthijsy](https://github.com/Matthijsy) ([#1317](https://github.com/snapcast/snapcast/issues/1317)), [MichaelUray](https://github.com/MichaelUray) ([#1253](https://github.com/snapcast/snapcast/issues/1253)), [mill1000](https://github.com/mill1000) ([#1288](https://github.com/snapcast/snapcast/issues/1288)), [Mohamed-Goma-MG](https://github.com/Mohamed-Goma-MG) ([#1535](https://github.com/snapcast/snapcast/issues/1535)), [ncsufan8628](https://github.com/ncsufan8628) ([#1292](https://github.com/snapcast/snapcast/issues/1292)), [niklasdoerfler](https://github.com/niklasdoerfler) ([#1046](https://github.com/snapcast/snapcast/issues/1046)), [Omar007](https://github.com/Omar007) ([#1119](https://github.com/snapcast/snapcast/issues/1119)), [Orestos](https://github.com/Orestos) ([#1568](https://github.com/snapcast/snapcast/issues/1568)), [rettier-claudi](https://github.com/rettier-claudi) ([#1569](https://github.com/snapcast/snapcast/issues/1569)), [rugarci](https://github.com/rugarci) ([#626](https://github.com/snapcast/snapcast/issues/626)), [Ryoya15](https://github.com/Ryoya15) ([#1581](https://github.com/snapcast/snapcast/issues/1581)), [skyslasher](https://github.com/skyslasher) ([#1045](https://github.com/snapcast/snapcast/issues/1045)), [skytux](https://github.com/skytux) ([#1553](https://github.com/snapcast/snapcast/issues/1553)), [tremby](https://github.com/tremby) ([#1489](https://github.com/snapcast/snapcast/issues/1489), [#1512](https://github.com/snapcast/snapcast/issues/1512)), [typhoon2099](https://github.com/typhoon2099) ([#1052](https://github.com/snapcast/snapcast/issues/1052)), [yangsongx](https://github.com/yangsongx) ([#995](https://github.com/snapcast/snapcast/issues/995)), [jagerman](https://github.com/jagerman) ([PR 1526](https://github.com/snapcast/snapcast/pull/1526)), [rwjack](https://github.com/rwjack) ([PR 1532](https://github.com/snapcast/snapcast/pull/1532)), [wormhoudt](https://github.com/wormhoudt) ([#1518](https://github.com/snapcast/snapcast/issues/1518)), [delacor](https://github.com/delacor) ([PR 1505](https://github.com/snapcast/snapcast/pull/1505)), [skeller](https://github.com/skeller) ([PR 1291](https://github.com/snapcast/snapcast/pull/1291)), [carlos-sarmiento](https://github.com/carlos-sarmiento) ([PR 1511](https://github.com/snapcast/snapcast/pull/1511))
-
-## Quick start
-
-This example uses Debian, Ubuntu or Raspberry Pi OS and the packages of the original project.
-For other systems see [Installation](#installation).
-
-**1. Install the server** on the machine that has the music:
-
-```bash
-sudo apt install snapserver
-```
-
-**2. Install a client** in every room. It finds the server in the local network on its own:
-
-```bash
-sudo apt install snapclient
-```
-
-**3. Test it.** Turn the volume down first, this plays loud noise on all clients. Stop it with <kbd>Ctrl</kbd>+<kbd>C</kbd>:
-
-```bash
-cat /dev/urandom > /tmp/snapfifo
-```
-
-**4. Connect your player.** The [player setup guide](doc/player_setup.md) shows how to send its audio to Snapserver.
-
-**5. Control it.** Open `http://<snapserver host>:1780` in a browser to set volumes and group rooms.
-
-<details>
-<summary><b>No sound?</b></summary>
-
-- Raise the volume of the client with `alsamixer`.
-- If the client doesn't find the server, pass the address: `snapclient tcp://<snapserver host>:1704`
-- On a Raspberry Pi you might have to switch the audio output to the 3.5 mm jack:
-
-  ```bash
-  # The last number is the audio output with 1 being the 3.5 jack, 2 being HDMI and 0 being auto.
-  amixer cset numid=3 1
-  ```
-
-- Let the server play a WAV file. Add this to `/etc/snapserver.conf` and restart the server:
-
-  ```ini
-  [stream]
-  source = file:///home/user/Musik/Some%20wave%20file.wav?name=test
-  ```
-
-- To set up Wi-Fi on a Raspberry Pi, follow this [guide](https://www.raspberrypi.org/documentation/configuration/wireless/wireless-cli.md).
-
-</details>
-
-## Installation
-
-### Packages
-
-| System | How to install |
-|---|---|
-| Debian, Ubuntu, Raspberry Pi OS | [Guide](doc/install.md#debian) |
-| OpenWrt | [Guide](doc/install.md#openwrt) |
-| Alpine Linux | [Guide](doc/install.md#alpine-linux) |
-| Gentoo Linux | [Guide](doc/install.md#gentoo-linux) |
-| Arch Linux | [Guide](doc/install.md#archlinux) |
-| Void Linux | [Guide](doc/install.md#void-linux) |
-| macOS and Linux with [Homebrew](https://brew.sh) | `brew install snapcast` |
-| Android | [Snapdroid](https://github.com/snapcast/snapdroid/releases/latest), also on [Google Play](https://play.google.com/store/apps/details?id=de.badaix.snapcast) |
-
-### Build from source
-
-The [build guide](doc/build.md) covers
-[Linux, FreeBSD and macOS](doc/build.md#build-snapclient-and-snapserver),
-[Windows](doc/build.md#windows-vcpkg) (client only),
-[Android](doc/build.md#android-cross-compile),
-[OpenWrt](doc/build.md#openwrtlede-cross-compile),
-[Buildroot](doc/build.md#buildroot-cross-compile) and
-[webOS](doc/build.md#webos-cross-compile).
 
 ## Configuration
 
