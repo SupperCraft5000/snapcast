@@ -24,6 +24,7 @@
 #include <boost/asio/write.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 #if defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__)
@@ -37,6 +38,8 @@ namespace
 struct Listener : streamreader::PcmStream::Listener
 {
     std::vector<std::vector<char>> chunks;
+    // start of the encoded chunks, as sent to the clients
+    std::vector<std::chrono::microseconds> timestamps;
     void onPropertiesChanged(const streamreader::PcmStream*, const Properties&) override
     {
     }
@@ -47,8 +50,9 @@ struct Listener : streamreader::PcmStream::Listener
     {
         chunks.emplace_back(chunk.payload, chunk.payload + chunk.payloadSize);
     }
-    void onChunkEncoded(const streamreader::PcmStream*, std::shared_ptr<msg::PcmChunk>, double) override
+    void onChunkEncoded(const streamreader::PcmStream*, std::shared_ptr<msg::PcmChunk> chunk, double) override
     {
+        timestamps.push_back(std::chrono::seconds(chunk->timestamp.sec) + std::chrono::microseconds(chunk->timestamp.usec));
     }
     void onResync(const streamreader::PcmStream*, double) override
     {
@@ -76,13 +80,13 @@ struct Fixture
     std::shared_ptr<TestStream> source;
     unsigned short port;
 
-    Fixture(const std::string& keepalive = "0", const std::string& format = "44100:16:2")
+    Fixture(const std::string& keepalive = "0", const std::string& format = "44100:16:2", const ServerSettings& settings = {})
     {
         tcp::acceptor reservation(io, tcp::endpoint(tcp::v4(), 0));
         port = reservation.local_endpoint().port();
         reservation.close();
         StreamUri uri("tcp://127.0.0.1:" + std::to_string(port) + "?name=test&codec=pcm&sampleformat=" + format + "&keepalive=" + keepalive);
-        source = std::make_shared<TestStream>(&listener, io, ServerSettings{}, uri, streamreader::PcmStream::Source::config);
+        source = std::make_shared<TestStream>(&listener, io, settings, uri, streamreader::PcmStream::Source::config);
         source->start();
     }
     ~Fixture()
@@ -174,6 +178,51 @@ TEST_CASE("Silence switches the stream to idle after silence_threshold", "[tcp]"
     REQUIRE(state_after_silence("&idle_threshold=60&silence_threshold=1000") == streamreader::ReaderState::kPlaying);
     // Silence is not detected
     REQUIRE(state_after_silence("&idle_threshold=60&silence_threshold=-1") == streamreader::ReaderState::kPlaying);
+}
+
+TEST_CASE("chunk_ms sets the duration of the chunks", "[tcp]")
+{
+    // 8 bit mono: one byte per frame
+    auto check = [](const std::string& chunk_ms, size_t expected_ms, int buffer_ms = 1000)
+    {
+        ServerSettings settings;
+        settings.stream.bufferMs = buffer_ms;
+        Fixture f("0", "44100:8:1&chunk_ms=" + chunk_ms, settings);
+        const size_t size = 44100 * expected_ms / 1000;
+        auto sender = f.connect();
+        f.send(sender, 1, size * 2);
+        f.pump(5ms);
+        // The second chunk is available, but must not be read faster than real time
+        REQUIRE(f.listener.chunks.size() == 1);
+        REQUIRE(f.listener.chunks.front().size() == size);
+        for (size_t n = 0; (n < expected_ms + 200) && (f.listener.chunks.size() < 2); ++n)
+            f.pump(1ms);
+        REQUIRE(f.listener.timestamps.size() == 2);
+        const auto duration = f.listener.timestamps[1] - f.listener.timestamps[0];
+        REQUIRE(std::abs(duration.count() - static_cast<int64_t>(expected_ms) * 1000) <= 1);
+    };
+
+    check("20", 20);
+    check("60", 60);
+    // More than 4294 frames
+    check("100", 100);
+    check("200", 200);
+    // Out of range
+    check("1", 10);
+    check("500", 200);
+    // At most a quarter of the buffer
+    check("500", 100, 400);
+    check("20", 10, 20);
+}
+
+TEST_CASE("Duration of long chunks", "[tcp]")
+{
+    msg::PcmChunk chunk(SampleFormat(96000, 16, 2), 500);
+    REQUIRE(chunk.duration<std::chrono::milliseconds>() == 500ms);
+    REQUIRE(chunk.durationLeft<std::chrono::milliseconds>() == 500ms);
+    chunk.seek(9600);
+    REQUIRE(chunk.duration<std::chrono::milliseconds>() == 500ms);
+    REQUIRE(chunk.durationLeft<std::chrono::milliseconds>() == 400ms);
 }
 
 TEST_CASE("Stopping TCP cancels acceptance and pending handlers", "[tcp]")

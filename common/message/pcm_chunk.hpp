@@ -128,7 +128,7 @@ public:
     template <typename T>
     inline T duration() const
     {
-        return std::chrono::duration_cast<T>(chronos::nsec(static_cast<chronos::nsec::rep>(1000000 * getFrameCount() / format.msRate())));
+        return std::chrono::duration_cast<T>(chronos::nsec(static_cast<chronos::nsec::rep>(1000000. * getFrameCount() / format.msRate())));
     }
 
     // void append(const PcmChunk& chunk)
@@ -157,7 +157,7 @@ public:
     template <typename T>
     inline T durationLeft() const
     {
-        return std::chrono::duration_cast<T>(chronos::nsec(static_cast<chronos::nsec::rep>(1000000 * (getFrameCount() - idx_) / format.msRate())));
+        return std::chrono::duration_cast<T>(chronos::nsec(static_cast<chronos::nsec::rep>(1000000. * (getFrameCount() - idx_) / format.msRate())));
     }
 
     /// @return true if the read pointer is at the end

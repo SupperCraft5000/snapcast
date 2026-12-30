@@ -52,6 +52,8 @@
 - Client: Set the volume when reconnecting to PulseAudio with `--mixer hardware`, mute the stream instead of setting its volume to 0 (Issue #1512, #1161)
 - Client: Fix memory corruption and missing volume changes with `--mixer hardware` and bluealsa (Issue #1317)
 - Client: Don't close the descriptor of the ALSA mixer more than once
+- Server: Use the configured `chunk_ms`, streams always read chunks of 20 ms since v0.28.0. A value that is already configured takes effect now, limited to 10 to 200 ms and a quarter of the `buffer` (Issue #1605)
+- Fix the duration of audio chunks with more than 4294 frames, e.g. 100 ms at 44.1 kHz (Issue #1605)
 - Server: Name the peer in log messages of TCP control connections, don't log a normal disconnect as error (Issue #1566, PR #1567)
 
 ### General
