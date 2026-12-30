@@ -31,7 +31,6 @@ namespace streamreader
 {
 
 static constexpr auto LOG_TAG = "MetaStream";
-// static constexpr auto kResyncTolerance = 50ms;
 
 
 MetaStream::MetaStream(PcmStream::Listener* pcmListener, const std::vector<std::shared_ptr<PcmStream>>& streams, boost::asio::io_context& ioc,
@@ -161,19 +160,11 @@ void MetaStream::onChunkRead(const PcmStream* pcmStream, const msg::PcmChunk& ch
     auto currentTick = std::chrono::steady_clock::now();
     auto next_read = next_tick_ - currentTick;
 
-    // Read took longer, wait for the buffer to fill up
-    if (next_read < 0ms)
+    // Read took longer, wait for the buffer to fill up. Shorter delays are caught up by the active stream
+    if (next_read < -resyncTolerance())
     {
-        // if (next_read >= -kResyncTolerance)
-        // {
-        //     LOG(INFO, LOG_TAG) << "next read < 0 (" << getName() << "): " << std::chrono::duration_cast<std::chrono::microseconds>(next_read).count() / 1000.
-        //                        << " ms\n";
-        // }
-        // else
-        // {
         resync(-next_read);
         first_read_ = true;
-        // }
     }
 
     if (resampler_ && resampler_->resamplingNeeded())
@@ -200,10 +191,12 @@ void MetaStream::onChunkEncoded(const PcmStream* pcmStream, std::shared_ptr<msg:
 void MetaStream::onResync(const PcmStream* pcmStream, double ms)
 {
     LOG(DEBUG, LOG_TAG) << "onResync: " << pcmStream->getName() << ", duration: " << ms << " ms\n";
-    // std::lock_guard<std::recursive_mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(active_mutex_);
     if (pcmStream != active_stream_.get())
         return;
     resync(std::chrono::nanoseconds(static_cast<int64_t>(ms * 1000000)));
+    // The active stream starts with a new timestamp, too
+    first_read_ = true;
 }
 
 

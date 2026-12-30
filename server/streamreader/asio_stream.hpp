@@ -323,6 +323,11 @@ void AsioStream<ReadStream>::do_read()
             });
             return;
         }
+        // Read took a bit longer, keep the timestamps and catch up by reading the next chunk at once
+        else if (currentTick - nextTick_ <= resyncTolerance())
+        {
+            do_read();
+        }
         // Read took longer, wait for the buffer to fill up
         else
         {

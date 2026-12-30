@@ -47,6 +47,7 @@ namespace streamreader
 static constexpr auto LOG_TAG = "PcmStream";
 static constexpr size_t kMinChunkMs = 10;
 static constexpr size_t kMaxChunkMs = 200;
+static constexpr std::chrono::milliseconds kMaxResyncTolerance{50};
 
 
 PcmStream::PcmStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, ServerSettings server_settings, StreamUri uri, Source source)
@@ -386,6 +387,13 @@ void PcmStream::resync(const std::chrono::nanoseconds& duration)
         if (listener != nullptr)
             listener->onResync(this, duration.count() / 1000000.);
     }
+}
+
+
+std::chrono::milliseconds PcmStream::resyncTolerance() const
+{
+    // Use only a small part of the buffer
+    return std::min(kMaxResyncTolerance, std::chrono::milliseconds(server_settings_.stream.bufferMs / 10));
 }
 
 

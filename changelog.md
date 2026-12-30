@@ -54,6 +54,7 @@
 - Client: Don't close the descriptor of the ALSA mixer more than once
 - Server: Use the configured `chunk_ms`, streams always read chunks of 20 ms since v0.28.0. A value that is already configured takes effect now, limited to 10 to 200 ms and a quarter of the `buffer` (Issue #1605)
 - Fix the duration of audio chunks with more than 4294 frames, e.g. 100 ms at 44.1 kHz (Issue #1605)
+- Server: Don't move the timestamps if audio is read up to 50 ms too late (at most 10 % of the `buffer`), clients had to synchronize again although their buffer was full (Issue #1604)
 - Server: Name the peer in log messages of TCP control connections, don't log a normal disconnect as error (Issue #1566, PR #1567)
 
 ### General
