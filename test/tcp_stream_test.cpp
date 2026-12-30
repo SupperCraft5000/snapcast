@@ -16,6 +16,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***/
 
+#include "server/streamreader/meta_stream.hpp"
 #include "server/streamreader/tcp_stream.hpp"
 
 #include "common/snap_exception.hpp"
@@ -40,6 +41,7 @@ struct Listener : streamreader::PcmStream::Listener
     std::vector<std::vector<char>> chunks;
     // start of the encoded chunks, as sent to the clients
     std::vector<std::chrono::microseconds> timestamps;
+    size_t resyncs{0};
     void onPropertiesChanged(const streamreader::PcmStream*, const Properties&) override
     {
     }
@@ -56,6 +58,18 @@ struct Listener : streamreader::PcmStream::Listener
     }
     void onResync(const streamreader::PcmStream*, double) override
     {
+        ++resyncs;
+    }
+    /// @return number of chunks of 20 ms that don't start at the end of the previous one
+    size_t jumps() const
+    {
+        size_t result = 0;
+        for (size_t n = 1; n < timestamps.size(); ++n)
+        {
+            if (std::abs((timestamps[n] - timestamps[n - 1] - 20ms).count()) > 1)
+                ++result;
+        }
+        return result;
     }
 };
 
@@ -223,6 +237,58 @@ TEST_CASE("Duration of long chunks", "[tcp]")
     chunk.seek(9600);
     REQUIRE(chunk.duration<std::chrono::milliseconds>() == 500ms);
     REQUIRE(chunk.durationLeft<std::chrono::milliseconds>() == 400ms);
+}
+
+TEST_CASE("Late audio moves the time line only if it cannot be caught up", "[tcp]")
+{
+    struct MetaFixture : Fixture
+    {
+        Listener meta_listener;
+        std::shared_ptr<streamreader::MetaStream> meta;
+
+        MetaFixture(const ServerSettings& settings) : Fixture("0", "44100:16:2&idle_threshold=1000", settings)
+        {
+            StreamUri uri("meta:///test?name=meta&codec=pcm&sampleformat=44100:16:2");
+            meta = std::make_shared<streamreader::MetaStream>(&meta_listener, std::vector<std::shared_ptr<streamreader::PcmStream>>{source}, io, settings, uri,
+                                                              streamreader::PcmStream::Source::config);
+            meta->start();
+        }
+        ~MetaFixture()
+        {
+            // The source notifies the meta stream
+            source->stop();
+            pump(5ms);
+        }
+    };
+
+    // Sends the first of 10 chunks, pauses the sender, and sends the remaining ones at once.
+    // The second chunk is expected 40 ms after the first one at the latest.
+    auto check = [](std::chrono::milliseconds pause, int buffer_ms, bool expect_jump)
+    {
+        ServerSettings settings;
+        settings.stream.bufferMs = buffer_ms;
+        MetaFixture f(settings);
+        auto sender = f.connect();
+        f.send(sender, 1);
+        f.pump(pause);
+        REQUIRE(f.listener.chunks.size() == 1);
+        f.send(sender, 1, 3528 * 9);
+        for (int n = 0; (n < 200) && (f.listener.chunks.size() < 10); ++n)
+            f.pump(2ms);
+        for (const auto* listener : {&f.listener, &f.meta_listener})
+        {
+            REQUIRE(listener->timestamps.size() == 10);
+            REQUIRE((listener->jumps() > 0) == expect_jump);
+            REQUIRE((listener->resyncs > 0) == expect_jump);
+        }
+    };
+
+    // 20 ms late
+    check(60ms, 1000, false);
+    // 160 ms late
+    check(200ms, 1000, true);
+    // 20 ms are too much for a small buffer
+    check(60ms, 100, true);
 }
 
 TEST_CASE("Stopping TCP cancels acceptance and pending handlers", "[tcp]")

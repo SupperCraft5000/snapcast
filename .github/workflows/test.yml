@@ -99,6 +99,12 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=0
         run: python3 test/pulse_volume_test.py ./bin/snapserver ./bin/snapclient
+      - name: Late audio
+        if: matrix.sanitizer == 'asan'
+        timeout-minutes: 5
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: python3 test/late_stream_test.py ./bin/snapserver ./bin/snapclient
       - name: Closed and reset control connections
         if: matrix.sanitizer == 'asan'
         timeout-minutes: 5

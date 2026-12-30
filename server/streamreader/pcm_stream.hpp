@@ -211,6 +211,8 @@ protected:
     void chunkRead(const msg::PcmChunk& chunk);
     /// Announce resync
     void resync(const std::chrono::nanoseconds& duration);
+    /// @return how late a chunk may be read without moving the timestamps of the following ones. The delay is covered by the buffer of the clients
+    std::chrono::milliseconds resyncTolerance() const;
     /// Called by @p encoder when a @p chunk of @p duration ms has been encoded
     void chunkEncoded(const encoder::Encoder& encoder, const std::shared_ptr<msg::PcmChunk>& chunk, double duration);
 

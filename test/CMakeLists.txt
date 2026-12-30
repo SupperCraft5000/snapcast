@@ -89,7 +89,7 @@ if(BUILD_SERVER AND NOT ANDROID)
   set(TCP_TEST_SOURCES tcp_stream_test.cpp)
   foreach(source IN LISTS TCP_TEST_SERVER_SOURCES)
     if(source MATCHES "^encoder/" OR
-       source MATCHES "^streamreader/(tcp_stream|pcm_stream|stream_control|control_error|properties|metadata)\\.cpp$")
+       source MATCHES "^streamreader/(tcp_stream|meta_stream|pcm_stream|stream_control|control_error|properties|metadata)\\.cpp$")
       list(APPEND TCP_TEST_SOURCES "${CMAKE_SOURCE_DIR}/server/${source}")
     endif()
   endforeach()
