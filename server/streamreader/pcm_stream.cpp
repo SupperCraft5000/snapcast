@@ -35,6 +35,7 @@
 #include <boost/asio/ip/host_name.hpp>
 
 // standard headers
+#include <algorithm>
 #include <memory>
 
 
@@ -44,6 +45,8 @@ namespace streamreader
 {
 
 static constexpr auto LOG_TAG = "PcmStream";
+static constexpr size_t kMinChunkMs = 10;
+static constexpr size_t kMaxChunkMs = 200;
 
 
 PcmStream::PcmStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, ServerSettings server_settings, StreamUri uri, Source source)
@@ -64,6 +67,17 @@ PcmStream::PcmStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
     if (uri_.query.find(kUriSampleFormat) == uri_.query.end())
         throw SnapException("Stream URI must have a sampleformat");
     sampleFormat_ = SampleFormat(uri_.query[kUriSampleFormat]);
+
+    if (uri_.query.find(kUriChunkMs) != uri_.query.end())
+    {
+        const size_t chunk_ms = cpt::stoul(uri_.query[kUriChunkMs]);
+        // A chunk is sent after it has been read completely, so it must be much shorter than the buffer to arrive in time
+        const size_t max_chunk_ms = std::max(kMinChunkMs, std::min(kMaxChunkMs, static_cast<size_t>(std::max(server_settings_.stream.bufferMs, 0)) / 4));
+        chunk_ms_ = std::min(std::max(chunk_ms, kMinChunkMs), max_chunk_ms);
+        if (chunk_ms_ != chunk_ms)
+            LOG(WARNING, LOG_TAG) << "Stream read chunk size must be between " << kMinChunkMs << " and " << max_chunk_ms << " ms, changing " << chunk_ms
+                                  << " ms to " << chunk_ms_ << " ms\n";
+    }
     chunk_ = std::make_unique<msg::PcmChunk>(sampleFormat_, chunk_ms_);
     silent_chunk_ = std::vector<char>(chunk_->payloadSize, 0);
     LOG(DEBUG, LOG_TAG) << "Chunk duration: " << chunk_->durationMs() << " ms, frames: " << chunk_->getFrameCount() << ", size: " << chunk_->payloadSize
@@ -77,9 +91,6 @@ PcmStream::PcmStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
             params = uri_.query[kControlScriptParams];
         stream_ctrl_ = std::make_shared<ScriptStreamControl>(strand_, server_settings_.stream.plugin_dir, uri_.query[kControlScript], std::move(params));
     }
-
-    if (uri_.query.find(kUriChunkMs) != uri_.query.end())
-        chunk_ms_ = cpt::stoul(uri_.query[kUriChunkMs]);
 
     double silence_threshold_percent = 0.;
     try
